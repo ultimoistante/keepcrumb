@@ -1,8 +1,44 @@
 package database
 
-import "github.com/jmoiron/sqlx"
+import (
+	"fmt"
 
-const schema = `
+	"github.com/jmoiron/sqlx"
+)
+
+// migrations[i] brings the schema from version i to i+1. Append only:
+// never edit or reorder an entry that has been released.
+var migrations = []string{
+	schemaV1, // v1: initial schema (idempotent, so legacy DBs at version 0 upgrade cleanly)
+}
+
+func migrate(db *sqlx.DB) error {
+	var version int
+	if err := db.Get(&version, `PRAGMA user_version`); err != nil {
+		return fmt.Errorf("read user_version: %w", err)
+	}
+	for i := version; i < len(migrations); i++ {
+		tx, err := db.Beginx()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(migrations[i]); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("migration %d: %w", i+1, err)
+		}
+		// PRAGMA user_version is transactional in SQLite.
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
+			tx.Rollback()
+			return fmt.Errorf("set user_version %d: %w", i+1, err)
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+const schemaV1 = `
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -79,8 +115,3 @@ CREATE TABLE IF NOT EXISTS note_tags (
 CREATE INDEX IF NOT EXISTS idx_note_tags_note ON note_tags(note_id);
 CREATE INDEX IF NOT EXISTS idx_note_tags_tag  ON note_tags(tag_id);
 `
-
-func migrate(db *sqlx.DB) error {
-	_, err := db.Exec(schema)
-	return err
-}
