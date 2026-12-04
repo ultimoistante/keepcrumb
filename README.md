@@ -604,15 +604,6 @@ chown keepcrumb:keepcrumb /var/lib/keepcrumb/keepcrumb.db*
 keepcrumbctl start
 ```
 
-### Upgrading from versions with a vault PIN
-
-The vault now uses a password only. **This upgrade can make secret notes unreadable for good:**
-
-- users who set a vault password keep access to their secret notes; their PIN stops working;
-- users who set **only a PIN**, or never upgraded a vault from before the data-key format, lose access to their existing secret notes. The notes stay listed and can be deleted, and a new vault can be created.
-
-Before upgrading, ask those users to set a vault password (in the old version) or to turn their secret notes back into normal ones. The only way back is to restore the database backup and run the previous version. Mobile apps must be rebuilt, because the vault API changed.
-
 ---
 
 ## Troubleshooting
