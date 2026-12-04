@@ -16,11 +16,19 @@ ALTER TABLE users ADD COLUMN vault_locked_until TEXT;
 ALTER TABLE notes ADD COLUMN enc_version INTEGER NOT NULL DEFAULT 1;
 `
 
+const schemaV3 = `
+CREATE INDEX IF NOT EXISTS idx_notes_user_order ON notes(user_id, is_pinned DESC, updated_at DESC);
+DROP INDEX IF EXISTS idx_notes_user;      -- prefix of idx_notes_user_order
+DROP INDEX IF EXISTS idx_note_tags_note;  -- prefix of the (note_id, tag_id) primary key
+DROP INDEX IF EXISTS idx_tags_user;       -- prefix of idx_tags_user_name (user_id, name)
+`
+
 // migrations[i] brings the schema from version i to i+1. Append only:
 // never edit or reorder an entry that has been released.
 var migrations = []string{
 	schemaV1, // v1: initial schema (idempotent, so legacy DBs at version 0 upgrade cleanly)
 	schemaV2, // v2: vault envelope encryption
+	schemaV3, // v3: list index, drop redundant indexes
 }
 
 func migrate(db *sqlx.DB) error {
