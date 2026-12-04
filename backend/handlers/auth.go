@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -112,6 +113,13 @@ type loginResponse struct {
 	RefreshToken string            `json:"refresh_token,omitempty"` // non-empty only for Capacitor clients
 }
 
+// dummyHash equalises login timing for unknown users, so response time does
+// not reveal whether an account exists. Computed lazily (tests lower the cost first).
+var dummyHash = sync.OnceValue(func() string {
+	h, _ := utils.HashPassword("migajas-timing-equalizer")
+	return h
+})
+
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginRequest
 	if err := decodeJSON(r, &req); err != nil {
@@ -125,12 +133,16 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		`SELECT * FROM users WHERE username=? OR email=? LIMIT 1`,
 		req.UsernameOrEmail, strings.ToLower(req.UsernameOrEmail),
 	)
-	if errors.Is(err, sql.ErrNoRows) || !utils.CheckPassword(req.Password, user.PasswordHash) {
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		utils.CheckPassword(req.Password, dummyHash())
 		jsonError(w, http.StatusUnauthorized, "invalid credentials")
 		return
-	}
-	if err != nil {
+	case err != nil:
 		jsonError(w, http.StatusInternalServerError, "database error")
+		return
+	case !utils.CheckPassword(req.Password, user.PasswordHash):
+		jsonError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
 
@@ -421,9 +433,9 @@ func (h *AuthHandler) RotateVault(w http.ResponseWriter, r *http.Request) {
 
 	// Re-encrypt each note body
 	type reencryptedNote struct {
-		id        string
-		newBody   string
-		newNonce  string
+		id       string
+		newBody  string
+		newNonce string
 	}
 	reencrypted := make([]reencryptedNote, 0, len(notes))
 	for _, n := range notes {
