@@ -102,3 +102,16 @@ func TestLogoutRevokesWebCookie(t *testing.T) {
 	resp = env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
 	env.ExpectStatus(resp, http.StatusUnauthorized)
 }
+
+func TestAdminPasswordChangeRevokesSessions(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+	bob := env.CreateUser(admin, "bob")
+
+	resp := env.Do("PUT", "/api/admin/users/"+bob.UserID,
+		map[string]string{"password": "newpassword1"}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusOK)
+
+	resp = env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(bob.RefreshCookie))
+	env.ExpectStatus(resp, http.StatusUnauthorized)
+}

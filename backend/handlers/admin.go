@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jmoiron/sqlx"
@@ -168,25 +167,33 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		target.IsAdmin = *req.IsAdmin
 	}
 
-	var newHash string
-	if req.Password != nil && *req.Password != "" {
+	passwordChanged := req.Password != nil && *req.Password != ""
+	newHash := target.PasswordHash
+	if passwordChanged {
 		if len(*req.Password) < 8 {
 			jsonError(w, http.StatusUnprocessableEntity, "password must be at least 8 characters")
 			return
 		}
-		h, err := utils.HashPassword(*req.Password)
+		hash, err := utils.HashPassword(*req.Password)
 		if err != nil {
 			jsonError(w, http.StatusInternalServerError, "failed to hash password")
 			return
 		}
-		newHash = h
-	} else {
-		newHash = target.PasswordHash
+		newHash = hash
 	}
 
-	_, err := h.db.Exec(
-		`UPDATE users SET username=?, email=?, password_hash=?, is_admin=?, updated_at=? WHERE id=?`,
-		target.Username, target.Email, newHash, target.IsAdmin, time.Now(), targetID,
+	tx, err := h.db.Beginx()
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	_, err = tx.Exec(
+		`UPDATE users SET username=?, email=?, password_hash=?, is_admin=?,
+		        updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')
+		 WHERE id=?`,
+		target.Username, target.Email, newHash, target.IsAdmin, targetID,
 	)
 	if err != nil {
 		if isUniqueConstraintError(err) {
@@ -196,9 +203,23 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "failed to update user")
 		return
 	}
+	if passwordChanged {
+		// Existing access tokens stay valid until they expire (ACCESS_TOKEN_TTL_MINUTES).
+		if _, err := tx.Exec(`DELETE FROM refresh_tokens WHERE user_id=?`, targetID); err != nil {
+			jsonError(w, http.StatusInternalServerError, "failed to revoke sessions")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to update user")
+		return
+	}
 
 	var updated models.User
-	h.db.Get(&updated, `SELECT * FROM users WHERE id=?`, targetID)
+	if err := h.db.Get(&updated, `SELECT * FROM users WHERE id=?`, targetID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to fetch updated user")
+		return
+	}
 	jsonResponse(w, http.StatusOK, updated.Public())
 }
 
