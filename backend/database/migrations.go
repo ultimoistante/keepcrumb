@@ -6,10 +6,21 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
+const schemaV2 = `
+ALTER TABLE users ADD COLUMN vault_pin_salt TEXT;
+ALTER TABLE users ADD COLUMN vault_pin_dek TEXT;
+ALTER TABLE users ADD COLUMN vault_pass_salt TEXT;
+ALTER TABLE users ADD COLUMN vault_pass_dek TEXT;
+ALTER TABLE users ADD COLUMN vault_failed_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN vault_locked_until TEXT;
+ALTER TABLE notes ADD COLUMN enc_version INTEGER NOT NULL DEFAULT 1;
+`
+
 // migrations[i] brings the schema from version i to i+1. Append only:
 // never edit or reorder an entry that has been released.
 var migrations = []string{
 	schemaV1, // v1: initial schema (idempotent, so legacy DBs at version 0 upgrade cleanly)
+	schemaV2, // v2: vault envelope encryption
 }
 
 func migrate(db *sqlx.DB) error {

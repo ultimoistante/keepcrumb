@@ -9,6 +9,7 @@ type Note struct {
 	Body            string    `db:"body"            json:"-"` // never directly in JSON
 	IsSecret        bool      `db:"is_secret"       json:"is_secret"`
 	BodyNonce       *string   `db:"body_nonce"      json:"-"`
+	EncVersion      int       `db:"enc_version"     json:"-"`
 	IsPinned        bool      `db:"is_pinned"       json:"is_pinned"`
 	Color           string    `db:"color"           json:"color"`
 	CreatedAt       time.Time `db:"created_at"      json:"created_at"`

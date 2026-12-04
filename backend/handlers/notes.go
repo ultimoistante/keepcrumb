@@ -29,7 +29,7 @@ func (h *NotesHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	var notes []models.Note
 	if err := h.db.Select(&notes,
-		`SELECT n.id, n.user_id, n.title, n.body, n.is_secret, n.body_nonce, n.is_pinned, n.color, n.created_at, n.updated_at,
+		`SELECT n.id, n.user_id, n.title, n.body, n.is_secret, n.body_nonce, n.enc_version, n.is_pinned, n.color, n.created_at, n.updated_at,
 		        COUNT(a.id) AS attachment_count
 		 FROM notes n
 		 LEFT JOIN attachments a ON a.note_id = n.id
@@ -363,7 +363,7 @@ func (h *NotesHandler) Unlock(w http.ResponseWriter, r *http.Request) {
 func (h *NotesHandler) getNote(noteID, userID string) (*models.Note, error) {
 	var note models.Note
 	err := h.db.Get(&note,
-		`SELECT n.id, n.user_id, n.title, n.body, n.is_secret, n.body_nonce, n.is_pinned, n.color, n.created_at, n.updated_at,
+		`SELECT n.id, n.user_id, n.title, n.body, n.is_secret, n.body_nonce, n.enc_version, n.is_pinned, n.color, n.created_at, n.updated_at,
 		        COUNT(a.id) AS attachment_count
 		 FROM notes n
 		 LEFT JOIN attachments a ON a.note_id = n.id
