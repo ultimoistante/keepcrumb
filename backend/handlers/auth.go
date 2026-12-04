@@ -18,15 +18,17 @@ import (
 	"migajas/backend/middleware"
 	"migajas/backend/models"
 	"migajas/backend/utils"
+	"migajas/backend/vault"
 )
 
 type AuthHandler struct {
-	db  *sqlx.DB
-	cfg *config.Config
+	db    *sqlx.DB
+	cfg   *config.Config
+	vault *vault.Service
 }
 
-func NewAuthHandler(db *sqlx.DB, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{db: db, cfg: cfg}
+func NewAuthHandler(db *sqlx.DB, cfg *config.Config, v *vault.Service) *AuthHandler {
+	return &AuthHandler{db: db, cfg: cfg, vault: v}
 }
 
 // ── Register ──────────────────────────────────────────────────────────────────
@@ -293,13 +295,15 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, user.Public())
 }
 
-// ── Vault setup ───────────────────────────────────────────────────────────────
+// ── Vault ─────────────────────────────────────────────────────────────────────
 
 type vaultSetupRequest struct {
 	Type       string `json:"type"`       // "pin" or "password"
 	Credential string `json:"credential"` // the PIN or password value
 }
 
+// SetupVault creates the vault. Refused (409) if one already exists, so it
+// can never wipe existing secret notes.
 func (h *AuthHandler) SetupVault(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	var req vaultSetupRequest
@@ -307,227 +311,75 @@ func (h *AuthHandler) SetupVault(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Type != "pin" && req.Type != "password" {
-		jsonError(w, http.StatusUnprocessableEntity, "type must be 'pin' or 'password'")
+	t := vault.CredType(req.Type)
+	if err := vault.ValidateCredential(t, req.Credential); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if req.Type == "pin" {
-		for _, c := range req.Credential {
-			if c < '0' || c > '9' {
-				jsonError(w, http.StatusUnprocessableEntity, "PIN must be numeric")
-				return
-			}
-		}
-		if len(req.Credential) < 4 || len(req.Credential) > 8 {
-			jsonError(w, http.StatusUnprocessableEntity, "PIN must be 4-8 digits")
-			return
-		}
-	} else {
-		if len(req.Credential) < 6 {
-			jsonError(w, http.StatusUnprocessableEntity, "vault password must be at least 6 characters")
-			return
-		}
-	}
-
-	credHash, err := utils.HashPassword(req.Credential)
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to hash credential")
+	if err := h.vault.Setup(r.Context(), userID, t, req.Credential); err != nil {
+		writeVaultError(w, err)
 		return
 	}
-	salt, err := utils.NewSalt()
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to generate salt")
-		return
-	}
-
-	var query string
-	if req.Type == "pin" {
-		query = `UPDATE users SET vault_pin_hash=?, vault_salt=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`
-	} else {
-		query = `UPDATE users SET vault_pass_hash=?, vault_salt=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`
-	}
-	if _, err := h.db.Exec(query, credHash, salt, userID); err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to save vault credential")
-		return
-	}
-
-	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault credential set"})
+	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault configured"})
 }
 
-// ── Vault rotate ──────────────────────────────────────────────────────────────
-
-type vaultRotateRequest struct {
-	Type          string `json:"type"`           // "pin" or "password"
-	OldCredential string `json:"old_credential"` // current credential to verify & decrypt
-	NewCredential string `json:"new_credential"` // replacement credential to re-encrypt with
+type vaultSetCredentialRequest struct {
+	Type          string `json:"type"`           // credential to set or replace
+	OldCredential string `json:"old_credential"` // any current credential (PIN or password)
+	NewCredential string `json:"new_credential"`
 }
 
-// RotateVault verifies the old vault credential, re-encrypts every secret note
-// for the user with a fresh key derived from the new credential, then persists
-// the new hash and salt — all inside a single SQLite transaction so nothing is
-// left in a half-migrated state on failure.
-func (h *AuthHandler) RotateVault(w http.ResponseWriter, r *http.Request) {
+// SetVaultCredential adds or replaces the PIN or the password. No re-encryption.
+func (h *AuthHandler) SetVaultCredential(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-
-	var req vaultRotateRequest
+	var req vaultSetCredentialRequest
 	if err := decodeJSON(r, &req); err != nil {
 		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.Type != "pin" && req.Type != "password" {
-		jsonError(w, http.StatusUnprocessableEntity, "type must be 'pin' or 'password'")
+	t := vault.CredType(req.Type)
+	if err := vault.ValidateCredential(t, req.NewCredential); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
 	if req.OldCredential == "" {
 		jsonError(w, http.StatusUnprocessableEntity, "old_credential is required")
 		return
 	}
-	// Validate new credential format
-	if req.Type == "pin" {
-		for _, c := range req.NewCredential {
-			if c < '0' || c > '9' {
-				jsonError(w, http.StatusUnprocessableEntity, "PIN must be numeric")
-				return
-			}
-		}
-		if len(req.NewCredential) < 4 || len(req.NewCredential) > 8 {
-			jsonError(w, http.StatusUnprocessableEntity, "PIN must be 4-8 digits")
-			return
-		}
-	} else {
-		if len(req.NewCredential) < 6 {
-			jsonError(w, http.StatusUnprocessableEntity, "vault password must be at least 6 characters")
-			return
-		}
-	}
-
-	// Load user to verify old credential and obtain current salt
-	var user models.User
-	if err := h.db.Get(&user, `SELECT * FROM users WHERE id=?`, userID); err != nil {
-		jsonError(w, http.StatusInternalServerError, "database error")
+	if err := h.vault.SetCredential(r.Context(), userID, req.OldCredential, t, req.NewCredential); err != nil {
+		writeVaultError(w, err)
 		return
 	}
-	if user.VaultSalt == nil {
-		jsonError(w, http.StatusUnprocessableEntity, "no vault credential configured; use initial setup instead")
+	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault credential updated"})
+}
+
+type vaultMigrateRequest struct {
+	PIN      string `json:"pin"`
+	Password string `json:"password"`
+	Force    bool   `json:"force"` // keep unreadable notes locked and proceed
+}
+
+// MigrateVault upgrades a legacy vault. All configured legacy credentials are required.
+func (h *AuthHandler) MigrateVault(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.UserIDFromContext(r.Context())
+	var req vaultMigrateRequest
+	if err := decodeJSON(r, &req); err != nil {
+		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-
-	validOld := false
-	if user.VaultPinHash != nil && utils.CheckPassword(req.OldCredential, *user.VaultPinHash) {
-		validOld = true
-	}
-	if !validOld && user.VaultPassHash != nil && utils.CheckPassword(req.OldCredential, *user.VaultPassHash) {
-		validOld = true
-	}
-	if !validOld {
-		jsonError(w, http.StatusUnauthorized, "old credential is incorrect")
+	unreadable, err := h.vault.Migrate(r.Context(), userID, req.PIN, req.Password, req.Force)
+	if errors.Is(err, vault.ErrUndecryptable) {
+		jsonResponse(w, http.StatusUnprocessableEntity, map[string]any{
+			"error":            "some secret notes cannot be decrypted with these credentials (they were probably encrypted with an older credential); retry with force to keep them locked and continue",
+			"unreadable_notes": unreadable,
+		})
 		return
 	}
-
-	// Fetch all encrypted secret notes for this user
-	type secretNote struct {
-		ID        string `db:"id"`
-		Body      string `db:"body"`
-		BodyNonce string `db:"body_nonce"`
-	}
-	var notes []secretNote
-	if err := h.db.Select(&notes,
-		`SELECT id, body, body_nonce FROM notes WHERE user_id=? AND is_secret=1`,
-		userID,
-	); err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to fetch secret notes")
-		return
-	}
-
-	// Derive old AES key
-	oldSalt := *user.VaultSalt
-	oldKey, err := utils.DeriveKey(req.OldCredential, oldSalt)
 	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to derive old key")
+		writeVaultError(w, err)
 		return
 	}
-
-	// Generate new salt and derive new AES key
-	newSalt, err := utils.NewSalt()
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to generate new salt")
-		return
-	}
-	newKey, err := utils.DeriveKey(req.NewCredential, newSalt)
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to derive new key")
-		return
-	}
-
-	// Re-encrypt each note body
-	type reencryptedNote struct {
-		id       string
-		newBody  string
-		newNonce string
-	}
-	reencrypted := make([]reencryptedNote, 0, len(notes))
-	for _, n := range notes {
-		plaintext, err := utils.DecryptBodyWithKey(n.Body, n.BodyNonce, oldKey)
-		if err != nil {
-			jsonError(w, http.StatusInternalServerError, "failed to decrypt note "+n.ID+": "+err.Error())
-			return
-		}
-		newBody, newNonce, err := utils.EncryptBodyWithKey(plaintext, newKey)
-		if err != nil {
-			jsonError(w, http.StatusInternalServerError, "failed to re-encrypt note "+n.ID)
-			return
-		}
-		reencrypted = append(reencrypted, reencryptedNote{id: n.ID, newBody: newBody, newNonce: newNonce})
-	}
-
-	// Hash new credential
-	newCredHash, err := utils.HashPassword(req.NewCredential)
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to hash new credential")
-		return
-	}
-
-	// Commit everything atomically
-	tx, err := h.db.Beginx()
-	if err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to begin transaction")
-		return
-	}
-	defer func() {
-		if err != nil {
-			tx.Rollback()
-		}
-	}()
-
-	// Update each re-encrypted note
-	for _, rn := range reencrypted {
-		if _, err = tx.Exec(
-			`UPDATE notes SET body=?, body_nonce=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`,
-			rn.newBody, rn.newNonce, rn.id,
-		); err != nil {
-			jsonError(w, http.StatusInternalServerError, "failed to update note during re-encryption")
-			return
-		}
-	}
-
-	// Update user vault credential
-	var userQuery string
-	if req.Type == "pin" {
-		userQuery = `UPDATE users SET vault_pin_hash=?, vault_pass_hash=NULL, vault_salt=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`
-	} else {
-		userQuery = `UPDATE users SET vault_pass_hash=?, vault_pin_hash=NULL, vault_salt=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`
-	}
-	if _, err = tx.Exec(userQuery, newCredHash, newSalt, userID); err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to update vault credential")
-		return
-	}
-
-	if err = tx.Commit(); err != nil {
-		jsonError(w, http.StatusInternalServerError, "failed to commit transaction")
-		return
-	}
-
-	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault credential rotated"})
+	jsonResponse(w, http.StatusOK, map[string]any{"message": "vault upgraded", "unreadable_notes": unreadable})
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────

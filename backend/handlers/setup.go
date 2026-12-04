@@ -36,7 +36,7 @@ func NewSetupHandler(db *sqlx.DB, cfg *config.Config) *SetupHandler {
 // ── Status ────────────────────────────────────────────────────────────────────
 
 type setupStatusResponse struct {
-	Initialized          bool `json:"initialized"`
+	Initialized           bool `json:"initialized"`
 	AllowSelfRegistration bool `json:"allow_self_registration"`
 }
 
@@ -59,7 +59,7 @@ func AllowSelfRegistration(db *sqlx.DB) bool {
 
 func (h *SetupHandler) Status(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, setupStatusResponse{
-		Initialized:          IsInitialized(h.db),
+		Initialized:           IsInitialized(h.db),
 		AllowSelfRegistration: AllowSelfRegistration(h.db),
 	})
 }
@@ -67,9 +67,9 @@ func (h *SetupHandler) Status(w http.ResponseWriter, r *http.Request) {
 // ── Initialize ────────────────────────────────────────────────────────────────
 
 type setupRequest struct {
-	Username             string `json:"username"`
-	Email                string `json:"email"`
-	Password             string `json:"password"`
+	Username              string `json:"username"`
+	Email                 string `json:"email"`
+	Password              string `json:"password"`
 	AllowSelfRegistration bool   `json:"allow_self_registration"`
 	SetupToken            string `json:"setup_token"`
 }

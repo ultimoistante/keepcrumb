@@ -12,14 +12,16 @@ import (
 	"migajas/backend/middleware"
 	"migajas/backend/models"
 	"migajas/backend/utils"
+	"migajas/backend/vault"
 )
 
 type NotesHandler struct {
-	db *sqlx.DB
+	db    *sqlx.DB
+	vault *vault.Service
 }
 
-func NewNotesHandler(db *sqlx.DB) *NotesHandler {
-	return &NotesHandler{db: db}
+func NewNotesHandler(db *sqlx.DB, v *vault.Service) *NotesHandler {
+	return &NotesHandler{db: db, vault: v}
 }
 
 // ── List notes ────────────────────────────────────────────────────────────────
@@ -124,29 +126,22 @@ func (h *NotesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var bodyNonce *string
 
 	if req.IsSecret {
-		if req.Credential == "" {
-			jsonError(w, http.StatusUnprocessableEntity, "credential required for secret notes")
+		dek, ok := h.openVault(w, r, userID, req.Credential)
+		if !ok {
 			return
 		}
-		// Verify that the user has a vault credential set and that it matches
-		salt, err := h.getUserVaultSaltAndVerify(userID, req.Credential)
-		if err != nil {
-			jsonError(w, http.StatusUnauthorized, "invalid vault credential")
-			return
-		}
-		encrypted, nonce, err := utils.EncryptBody(req.Body, req.Credential, salt)
+		ct, nonce, err := sealBody(dek, req.Body)
 		if err != nil {
 			jsonError(w, http.StatusInternalServerError, "failed to encrypt note")
 			return
 		}
-		body = encrypted
-		bodyNonce = &nonce
+		body, bodyNonce = ct, nonce
 	}
 
 	_, err = h.db.Exec(
-		`INSERT INTO notes (id, user_id, title, body, is_secret, body_nonce, color)
-		 VALUES (?,?,?,?,?,?,?)`,
-		id, userID, req.Title, body, req.IsSecret, bodyNonce, req.Color,
+		`INSERT INTO notes (id, user_id, title, body, is_secret, body_nonce, color, enc_version)
+		 VALUES (?,?,?,?,?,?,?,?)`,
+		id, userID, req.Title, body, req.IsSecret, bodyNonce, req.Color, encVersionDEK,
 	)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to create note")
@@ -203,77 +198,64 @@ func (h *NotesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		note.Color = *req.Color
 	}
 
-	// Handle is_secret toggling
+	wasSecret := note.IsSecret
 	if req.IsSecret != nil && *req.IsSecret != note.IsSecret {
-		if req.Credential == "" {
-			jsonError(w, http.StatusUnprocessableEntity, "credential required to change secret status")
-			return
-		}
-		salt, err := h.getUserVaultSaltAndVerify(userID, req.Credential)
-		if err != nil {
-			jsonError(w, http.StatusUnauthorized, "invalid vault credential")
+		dek, ok := h.openVault(w, r, userID, req.Credential)
+		if !ok {
 			return
 		}
 		if *req.IsSecret {
-			// Non-secret → secret: encrypt current body
-			currentBody := note.Body
+			plain := note.Body
 			if req.Body != nil {
-				currentBody = *req.Body
+				plain = *req.Body
 			}
-			encrypted, nonce, err := utils.EncryptBody(currentBody, req.Credential, salt)
+			ct, nonce, err := sealBody(dek, plain)
 			if err != nil {
 				jsonError(w, http.StatusInternalServerError, "failed to encrypt note")
 				return
 			}
-			note.Body = encrypted
-			note.BodyNonce = &nonce
-			note.IsSecret = true
+			note.Body, note.BodyNonce, note.IsSecret, note.EncVersion = ct, nonce, true, encVersionDEK
 		} else {
-			// Secret → non-secret: decrypt body
-			if note.BodyNonce == nil {
-				note.Body = ""
-			} else {
-				plain, err := utils.DecryptBody(note.Body, *note.BodyNonce, req.Credential, salt)
-				if err != nil {
-					jsonError(w, http.StatusUnauthorized, "invalid vault credential")
-					return
-				}
-				note.Body = plain
+			plain, err := openBody(note, dek)
+			if err != nil {
+				writeOpenBodyError(w, err)
+				return
 			}
-			note.BodyNonce = nil
-			note.IsSecret = false
+			// An edit sent along with the toggle wins. An empty body is ignored:
+			// a client that never unlocked the note must not wipe it.
+			if req.Body != nil && *req.Body != "" {
+				plain = *req.Body
+			}
+			note.Body, note.BodyNonce, note.IsSecret = plain, nil, false
 		}
 	} else if req.Body != nil {
-		// Regular body update (no secret toggle)
 		if note.IsSecret {
-			if req.Credential == "" {
-				jsonError(w, http.StatusUnprocessableEntity, "credential required to update secret note body")
+			dek, ok := h.openVault(w, r, userID, req.Credential)
+			if !ok {
 				return
 			}
-			salt, err := h.getUserVaultSaltAndVerify(userID, req.Credential)
-			if err != nil {
-				jsonError(w, http.StatusUnauthorized, "invalid vault credential")
-				return
-			}
-			encrypted, nonce, err := utils.EncryptBody(*req.Body, req.Credential, salt)
+			ct, nonce, err := sealBody(dek, *req.Body)
 			if err != nil {
 				jsonError(w, http.StatusInternalServerError, "failed to encrypt note")
 				return
 			}
-			note.Body = encrypted
-			note.BodyNonce = &nonce
+			note.Body, note.BodyNonce, note.EncVersion = ct, nonce, encVersionDEK
 		} else {
 			note.Body = *req.Body
 		}
 	}
 
 	now := time.Now().UTC().Format(time.RFC3339)
-	_, err = h.db.Exec(
-		`UPDATE notes SET title=?, body=?, is_secret=?, body_nonce=?, is_pinned=?, color=?, updated_at=?
-		 WHERE id=? AND user_id=?`,
-		note.Title, note.Body, note.IsSecret, note.BodyNonce, note.IsPinned, note.Color, now,
-		noteID, userID,
-	)
+	// Body columns are written only when this request changes them, so a
+	// metadata update can never put back a stale ciphertext.
+	set := `title=?, is_pinned=?, color=?, updated_at=?`
+	args := []any{note.Title, note.IsPinned, note.Color, now}
+	toggled := req.IsSecret != nil && *req.IsSecret != wasSecret
+	if toggled || req.Body != nil {
+		set += `, body=?, body_nonce=?, is_secret=?, enc_version=?`
+		args = append(args, note.Body, note.BodyNonce, note.IsSecret, note.EncVersion)
+	}
+	_, err = h.db.Exec(`UPDATE notes SET `+set+` WHERE id=? AND user_id=?`, append(args, noteID, userID)...)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to update note")
 		return
@@ -336,25 +318,15 @@ func (h *NotesHandler) Unlock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	salt, err := h.getUserVaultSaltAndVerify(userID, req.Credential)
+	dek, ok := h.openVault(w, r, userID, req.Credential)
+	if !ok {
+		return
+	}
+	plaintext, err := openBody(note, dek)
 	if err != nil {
-		jsonError(w, http.StatusUnauthorized, "invalid vault credential")
+		writeOpenBodyError(w, err)
 		return
 	}
-
-	if note.BodyNonce == nil {
-		// Note has no content yet - return empty body
-		empty := ""
-		jsonResponse(w, http.StatusOK, note.ToResponse(&empty, h.getNoteTags(note.ID)))
-		return
-	}
-
-	plaintext, err := utils.DecryptBody(note.Body, *note.BodyNonce, req.Credential, salt)
-	if err != nil {
-		jsonError(w, http.StatusUnauthorized, "invalid vault credential")
-		return
-	}
-
 	jsonResponse(w, http.StatusOK, note.ToResponse(&plaintext, h.getNoteTags(note.ID)))
 }
 
@@ -399,27 +371,46 @@ func (h *NotesHandler) setNoteTags(noteID string, tagIDs []string) error {
 	return nil
 }
 
-// getUserVaultSaltAndVerify checks that the provided credential matches the stored
-// vault PIN or vault password for the user and returns the vault salt.
-func (h *NotesHandler) getUserVaultSaltAndVerify(userID, credential string) (string, error) {
-	var row struct {
-		VaultPinHash  *string `db:"vault_pin_hash"`
-		VaultPassHash *string `db:"vault_pass_hash"`
-		VaultSalt     *string `db:"vault_salt"`
+const encVersionDEK = 2
+
+var errLegacyNote = errors.New("note encrypted with a previous vault credential")
+
+// openVault returns the user's DEK, or writes the error response and returns false.
+func (h *NotesHandler) openVault(w http.ResponseWriter, r *http.Request, userID, cred string) ([]byte, bool) {
+	if cred == "" {
+		jsonError(w, http.StatusUnprocessableEntity, "vault credential required")
+		return nil, false
 	}
-	if err := h.db.Get(&row,
-		`SELECT vault_pin_hash, vault_pass_hash, vault_salt FROM users WHERE id=?`, userID,
-	); err != nil {
-		return "", err
+	dek, err := h.vault.Unlock(r.Context(), userID, cred)
+	if err != nil {
+		writeVaultError(w, err)
+		return nil, false
 	}
-	if row.VaultSalt == nil {
-		return "", errors.New("no vault credential configured")
+	return dek, true
+}
+
+func sealBody(dek []byte, plain string) (string, *string, error) {
+	ct, nonce, err := utils.EncryptBodyWithKey(plain, dek)
+	if err != nil {
+		return "", nil, err
 	}
-	if row.VaultPinHash != nil && utils.CheckPassword(credential, *row.VaultPinHash) {
-		return *row.VaultSalt, nil
+	return ct, &nonce, nil
+}
+
+func openBody(n *models.Note, dek []byte) (string, error) {
+	if n.BodyNonce == nil {
+		return "", nil
 	}
-	if row.VaultPassHash != nil && utils.CheckPassword(credential, *row.VaultPassHash) {
-		return *row.VaultSalt, nil
+	if n.EncVersion != encVersionDEK {
+		return "", errLegacyNote
 	}
-	return "", errors.New("invalid credential")
+	return utils.DecryptBodyWithKey(n.Body, *n.BodyNonce, dek)
+}
+
+func writeOpenBodyError(w http.ResponseWriter, err error) {
+	if errors.Is(err, errLegacyNote) {
+		jsonError(w, http.StatusUnprocessableEntity, "this note was encrypted with an older vault credential and cannot be opened")
+		return
+	}
+	jsonError(w, http.StatusInternalServerError, "failed to decrypt note")
 }

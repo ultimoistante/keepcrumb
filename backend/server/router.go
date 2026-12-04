@@ -13,13 +13,15 @@ import (
 	"migajas/backend/config"
 	"migajas/backend/handlers"
 	"migajas/backend/middleware"
+	"migajas/backend/vault"
 )
 
 // NewRouter builds the complete HTTP handler. It lives outside main so tests
 // can exercise the real routes against a temporary database.
 func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
-	authHandler := handlers.NewAuthHandler(db, cfg)
-	notesHandler := handlers.NewNotesHandler(db)
+	vaultSvc := vault.NewService(db, vault.NewKeyring([]byte(cfg.VaultPepper), 2))
+	authHandler := handlers.NewAuthHandler(db, cfg, vaultSvc)
+	notesHandler := handlers.NewNotesHandler(db, vaultSvc)
 	setupHandler := handlers.NewSetupHandler(db, cfg)
 	attachmentsHandler := handlers.NewAttachmentsHandler(db, cfg.AttachmentsDir)
 	adminHandler := handlers.NewAdminHandler(db)
@@ -62,7 +64,8 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 
 		r.Get("/api/auth/me", authHandler.Me)
 		r.Post("/api/auth/vault", authHandler.SetupVault)
-		r.Patch("/api/auth/vault", authHandler.RotateVault)
+		r.Patch("/api/auth/vault", authHandler.SetVaultCredential)
+		r.Post("/api/auth/vault/migrate", authHandler.MigrateVault)
 
 		r.Get("/api/notes", notesHandler.List)
 		r.Post("/api/notes", notesHandler.Create)
