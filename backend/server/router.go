@@ -42,14 +42,7 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 		MaxAge:           300,
 	}))
 
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("X-Frame-Options", "DENY")
-			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-			next.ServeHTTP(w, r)
-		})
-	})
+	r.Use(securityHeaders(cfg.CookieSecure))
 
 	r.Group(func(r chi.Router) {
 		r.Use(httprate.LimitByIP(cfg.AuthRateLimitPerMin, time.Minute))
@@ -103,4 +96,22 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 	})
 
 	return r
+}
+
+// securityHeaders sets headers suitable for a JSON API. HSTS is sent only when
+// the deployment is HTTPS (signalled by CookieSecure); browsers ignore it on HTTP.
+func securityHeaders(hsts bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("Referrer-Policy", "no-referrer")
+			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+			if hsts {
+				h.Set("Strict-Transport-Security", "max-age=31536000")
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

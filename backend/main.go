@@ -1,8 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
 
 	"migajas/backend/config"
 	"migajas/backend/database"
@@ -22,9 +28,37 @@ func main() {
 	defer db.Close()
 	log.Println("database ready:", cfg.DatabasePath)
 
-	addr := ":" + cfg.Port
-	log.Printf("migajas API listening on %s", addr)
-	if err := http.ListenAndServe(addr, server.NewRouter(cfg, db)); err != nil {
-		log.Fatalf("server error: %v", err)
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           server.NewRouter(cfg, db),
+		ReadHeaderTimeout: 10 * time.Second, // slowloris
+		ReadTimeout:       5 * time.Minute,  // large uploads on slow links
+		WriteTimeout:      5 * time.Minute,  // large downloads
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    1 << 20,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Printf("migajas API listening on %s", srv.Addr)
+		errCh <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server error: %v", err)
+		}
+	case <-ctx.Done():
+		log.Println("shutting down...")
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("graceful shutdown failed: %v", err)
 	}
 }
