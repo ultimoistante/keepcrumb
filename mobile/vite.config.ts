@@ -6,7 +6,16 @@ export default defineConfig({
     plugins: [
         svelte({
             preprocess: vitePreprocess()
-        })
+        }),
+        {
+            // The backend URL is chosen at runtime, so connect-src cannot list it.
+            // HTTPS everywhere in release builds; plain HTTP only in dev builds.
+            name: 'csp-connect-src',
+            transformIndexHtml(html: string, ctx: { server?: unknown }) {
+                const allowHttp = ctx.server !== undefined || process.env.VITE_ALLOW_HTTP === '1';
+                return html.replace('%CSP_CONNECT%', allowHttp ? "'self' https: http: ws:" : "'self' https: http://localhost:* http://127.0.0.1:*");
+            }
+        }
     ],
     resolve: {
         alias: {

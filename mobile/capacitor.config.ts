@@ -1,13 +1,21 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
+// CAP_DEV=1 lets a debug build talk to a plain-HTTP backend on the LAN.
+// Never publish a build synced with CAP_DEV=1.
+const dev = process.env.CAP_DEV === '1';
+
 const config: CapacitorConfig = {
     appId: 'com.migajas.app',
     appName: 'Migajas',
     webDir: 'dist',
     server: {
-        androidScheme: 'http',
-        // Allow navigation to any host — user configures backend URL at runtime
-        allowNavigation: ['*']
+        // https is the Capacitor 6 default; the WebView origin becomes https://localhost
+        // (already allowed by the backend CORS defaults since Fase 1).
+        androidScheme: 'https',
+        ...(dev ? { cleartext: true } : {})
+    },
+    android: {
+        allowMixedContent: dev
     },
     plugins: {
         StatusBar: {

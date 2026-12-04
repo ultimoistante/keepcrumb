@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { validateServerUrl } from "$lib/serverUrl";
     import { createEventDispatcher } from "svelte";
     import { setServerUrl } from "$lib/serverConfig";
 
@@ -14,7 +15,7 @@
     function normalizeUrl(raw: string): string {
         let u = raw.trim().replace(/\/+$/, "");
         if (!u.startsWith("http://") && !u.startsWith("https://")) {
-            u = "http://" + u;
+            u = "https://" + u;
         }
         return u;
     }
@@ -25,6 +26,11 @@
         const base = normalizeUrl(url);
         if (!base) {
             error = "Please enter a server URL.";
+            return;
+        }
+        const problem = validateServerUrl(base);
+        if (problem) {
+            error = problem;
             return;
         }
         testing = true;
@@ -49,6 +55,11 @@
         const base = normalizeUrl(url);
         if (!base) {
             error = "Please enter a server URL.";
+            return;
+        }
+        const problem = validateServerUrl(base);
+        if (problem) {
+            error = problem;
             return;
         }
         saving = true;

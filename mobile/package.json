@@ -4,6 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "cap:run:android:dev": "VITE_ALLOW_HTTP=1 npm run build && CAP_DEV=1 npx cap sync android && CAP_DEV=1 npx cap run android",
         "test": "vitest run",
         "dev": "vite dev",
         "build": "vite build",
