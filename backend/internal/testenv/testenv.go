@@ -46,6 +46,7 @@ func New(t *testing.T, mutators ...func(*config.Config)) *Env {
 		APIRateLimitPerMin:  10000,
 		CookieSecure:        true,
 		SetupToken:          "test-setup-token",
+		VaultPepper:         strings.Repeat("v", 48),
 	}
 	for _, m := range mutators {
 		m(cfg)

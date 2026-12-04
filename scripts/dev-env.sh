@@ -14,6 +14,7 @@ ensure_secret() {
 }
 
 ensure_secret JWT_SECRET
+ensure_secret VAULT_PEPPER
 
 set -a
 # shellcheck disable=SC1090

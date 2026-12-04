@@ -12,6 +12,9 @@ import (
 )
 
 type Config struct {
+	// VaultPepper is mixed into every vault key. It must never be stored in
+	// the database. Losing it makes every secret note unrecoverable.
+	VaultPepper              string
 	SetupToken               string
 	CookieSecure             bool
 	TrustedProxies           []*net.IPNet
@@ -43,9 +46,13 @@ func Load() (*Config, error) {
 		APIRateLimitPerMin:       getEnvInt("API_RATE_LIMIT_PER_MIN", 200),
 		CookieSecure:             getEnvBool("COOKIE_SECURE", true),
 		SetupToken:               os.Getenv("SETUP_TOKEN"),
+		VaultPepper:              os.Getenv("VAULT_PEPPER"),
 	}
 	if len(cfg.JWTSecret) < minSecretLen {
 		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")
+	}
+	if len(cfg.VaultPepper) < minSecretLen {
+		return nil, errors.New("VAULT_PEPPER must be set to at least 32 characters (generate one with: openssl rand -base64 48). Back it up: losing it makes secret notes unrecoverable")
 	}
 	proxies, err := parseCIDRs(os.Getenv("TRUSTED_PROXIES"))
 	if err != nil {

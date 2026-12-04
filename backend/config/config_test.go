@@ -6,6 +6,7 @@ import (
 )
 
 func TestLoadRequiresStrongJWTSecret(t *testing.T) {
+	t.Setenv("VAULT_PEPPER", strings.Repeat("p", 32))
 	t.Setenv("JWT_SECRET", "")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error when JWT_SECRET is empty")
@@ -57,5 +58,18 @@ func TestIsOriginAllowed(t *testing.T) {
 		if got := c.IsOriginAllowed(nil, origin); got != want {
 			t.Errorf("IsOriginAllowed(%q)=%v, want %v", origin, got, want)
 		}
+	}
+}
+
+func TestLoadRequiresVaultPepper(t *testing.T) {
+	t.Setenv("JWT_SECRET", strings.Repeat("s", 32))
+	t.Setenv("VAULT_PEPPER", "")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected error when VAULT_PEPPER is empty")
+	}
+	t.Setenv("VAULT_PEPPER", strings.Repeat("p", 32))
+	cfg, err := Load()
+	if err != nil || cfg.VaultPepper != strings.Repeat("p", 32) {
+		t.Fatalf("cfg=%v err=%v", cfg, err)
 	}
 }
