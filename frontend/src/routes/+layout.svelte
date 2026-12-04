@@ -6,10 +6,15 @@
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
+    import { platform } from "$platform";
+    import AuthCard from "$lib/components/app/AuthCard.svelte";
+    import ServerForm from "$lib/components/app/ServerForm.svelte";
+    import { Button } from "$lib/components/ui/button";
+    import { useServer } from "$lib/session";
+    import { connection, start } from "$lib/startup";
     import { authStore, isAuthenticated } from "$lib/stores/auth";
     import { resolvedTheme, theme } from "$lib/stores/theme";
-    import { setup } from "$lib/api/client";
-    import { appInitialized, allowSelfRegistration } from "$lib/stores/appState";
+    import { appInitialized } from "$lib/stores/appState";
 
     interface Props {
         children?: import('svelte').Snippet;
@@ -19,27 +24,23 @@
 
     const PUBLIC_ROUTES = ["/login", "/register"];
 
-    let setupChecked = $state(false);
+    let onServerRoute = $derived($page.url.pathname.startsWith("/server"));
+    let ready = $derived($connection === "ready");
 
-    onMount(async () => {
-        try {
-            const status = await setup.status();
-            appInitialized.set(status.initialized);
-            allowSelfRegistration.set(status.allow_self_registration);
-        } catch {
-            appInitialized.set(true); // if check fails, don't block the app
-        }
-        setupChecked = true;
-        await authStore.init();
-    });
+    onMount(start);
 
     // Route guard
     $effect(() => {
         const path = $page.url.pathname;
         const isSetupRoute = path.startsWith("/setup");
+        const isServerRoute = path.startsWith("/server");
         const isPublic = PUBLIC_ROUTES.some((r) => path.startsWith(r));
 
-        if (setupChecked) {
+        if (isServerRoute) {
+            if (!platform.server) goto("/"); // the web app has no server to choose
+        } else if ($connection === "no-server") {
+            goto("/server");
+        } else if (ready) {
             if (!$appInitialized) {
                 // App not set up yet — only /setup is allowed
                 if (!isSetupRoute) goto("/setup");
@@ -60,7 +61,14 @@
 <Toaster theme={$resolvedTheme} position="bottom-right" toastOptions={{ classes: { toast: "!bg-popover !text-popover-foreground !border-border" } }} />
 
 <div data-ui-theme={$theme} data-ui-palette={$palette} class="min-h-screen bg-background text-foreground transition-colors duration-200">
-    {#if !setupChecked || (!$appInitialized && !$page.url.pathname.startsWith("/setup")) || $authStore.loading}
+    {#if onServerRoute && platform.server && $connection !== "checking"}
+        {@render children?.()}
+    {:else if $connection === "unreachable"}
+        <AuthCard title="Cannot reach the server" description="Check your connection, then try again.">
+            <Button onclick={start}>Retry</Button>
+            <ServerForm onconnect={useServer} />
+        </AuthCard>
+    {:else if !ready || (!$appInitialized && !$page.url.pathname.startsWith("/setup")) || $authStore.loading}
         <div class="flex items-center justify-center min-h-screen">
             <Spinner class="h-8 w-8 text-primary" />
         </div>

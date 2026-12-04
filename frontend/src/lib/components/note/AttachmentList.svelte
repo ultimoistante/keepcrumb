@@ -8,7 +8,7 @@
     import X from "@lucide/svelte/icons/x";
     import { onDestroy } from "svelte";
     import { toast } from "svelte-sonner";
-    import { Button, buttonVariants } from "$lib/components/ui/button";
+    import { Button } from "$lib/components/ui/button";
     import * as Dialog from "$lib/components/ui/dialog";
     import { attachments as attachmentsApi, type Attachment } from "$lib/api/client";
     import Spinner from "../app/Spinner.svelte";
@@ -64,6 +64,14 @@
         return (bytes / (1024 * 1024)).toFixed(1) + " MB";
     }
 
+    async function download(att: Attachment) {
+        try {
+            await attachmentsApi.download(att);
+        } catch (e) {
+            toast.error("Download failed: " + (e instanceof Error ? e.message : "unknown error"));
+        }
+    }
+
     async function remove(id: string) {
         try {
             await attachmentsApi.delete(id);
@@ -87,7 +95,7 @@
             <div class="grid gap-2 rounded-md border p-2 text-sm">
                 <div class="flex min-w-0 items-center gap-2">
                     <Icon class="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <button type="button" class="min-w-0 flex-1 truncate text-left font-medium hover:underline" onclick={() => attachmentsApi.download(att)}>{att.original_name}</button>
+                    <button type="button" class="min-w-0 flex-1 truncate text-left font-medium hover:underline" onclick={() => download(att)}>{att.original_name}</button>
                     <span class="shrink-0 text-xs text-muted-foreground">{formatSize(att.size)}</span>
                     {#if removable}
                         <Button variant="ghost" size="icon" class="h-7 w-7 shrink-0 hover:text-destructive" aria-label="Delete attachment" title="Delete attachment" onclick={() => remove(att.id)}>
@@ -116,8 +124,9 @@
     <Dialog.Content class="flex max-h-[94vh] w-auto max-w-[94vw] flex-col items-center p-4 pt-14 sm:max-w-[94vw]">
         <Dialog.Title class="sr-only">{preview?.original_name ?? "Image preview"}</Dialog.Title>
         {#if preview && blobUrls[preview.id]}
-            <img src={blobUrls[preview.id]} alt={preview.original_name} class="max-h-[72vh] max-w-full rounded-md object-contain" />
-            <a href={blobUrls[preview.id]} download={preview.original_name} class={buttonVariants({ variant: "outline", size: "sm" })}><Download class="mr-2 h-4 w-4" />Download</a>
+            {@const shown = preview}
+            <img src={blobUrls[shown.id]} alt={shown.original_name} class="max-h-[72vh] max-w-full rounded-md object-contain" />
+            <Button variant="outline" size="sm" onclick={() => download(shown)}><Download class="mr-2 h-4 w-4" />Download</Button>
         {/if}
     </Dialog.Content>
 </Dialog.Root>
