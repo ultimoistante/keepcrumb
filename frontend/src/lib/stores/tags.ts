@@ -36,6 +36,3 @@ function createTagsStore() {
 }
 
 export const tagsStore = createTagsStore();
-
-/** The tag currently selected in the sidebar filter; null means "all notes". */
-export const selectedTagId = writable<string | null>(null);

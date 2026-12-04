@@ -1,10 +1,13 @@
 <script lang="ts">
     import "../app.css";
+    import { Toaster } from "svelte-sonner";
+    import Spinner from "$lib/components/app/Spinner.svelte";
+    import { palette } from "$lib/stores/palette";
     import { onMount } from "svelte";
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
     import { authStore, isAuthenticated } from "$lib/stores/auth";
-    import { theme } from "$lib/stores/theme";
+    import { resolvedTheme, theme } from "$lib/stores/theme";
     import { setup } from "$lib/api/client";
     import { appInitialized, allowSelfRegistration } from "$lib/stores/appState";
 
@@ -50,10 +53,12 @@
     }
 </script>
 
-<div data-ui-theme={$theme} class="min-h-screen bg-background text-foreground transition-colors duration-200">
+<Toaster theme={$resolvedTheme} position="bottom-right" toastOptions={{ classes: { toast: "!bg-popover !text-popover-foreground !border-border" } }} />
+
+<div data-ui-theme={$theme} data-ui-palette={$palette} class="min-h-screen bg-background text-foreground transition-colors duration-200">
     {#if !setupChecked || (!$appInitialized && !$page.url.pathname.startsWith("/setup")) || $authStore.loading}
         <div class="flex items-center justify-center min-h-screen">
-            <span class="inline-block h-8 w-8 animate-spin rounded-full border-4 border-current border-r-transparent text-primary" />
+            <Spinner class="h-8 w-8 text-primary" />
         </div>
     {:else}
         <slot />
