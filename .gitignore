@@ -1,0 +1,22 @@
+# Private notes and hidden files (secrets, editor and tool state)
+_*
+.*
+# ...except the ignore files themselves
+!.gitignore
+
+# Dependencies and build output
+frontend/node_modules/
+frontend/build/
+frontend/build-app/
+backend/keepcrumb-backend
+
+# Local data
+backend/attachments/*
+*.db*
+
+# Android signing keys: never commit them
+*.jks
+*.keystore
+
+# Leftovers of the former separate mobile app in older checkouts
+mobile/
