@@ -16,7 +16,8 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 - **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; mobile client uses refresh token stored in the platform keystore (iOS Keychain / Android Keystore) instead of httpOnly cookie
 - **Pinning, search, color labels, tags**
 - **Note cards** — show last-modified timestamp, attachment count badge, secret/pinned badges
-- **Light / dark theme** with system preference detection
+- **Light / dark theme** with system preference detection, and three colour palettes (Crumb, Zinc, Teal) chosen in Settings
+- **Responsive web interface** built with shadcn-svelte components; works on desktop and phone browsers
 - **Mobile app** — full feature parity native Android/iOS app built with Capacitor; runtime-configurable server URL; bottom-tab navigation; touch-optimised UI (bottom-sheet modals, scrollable editor toolbar, long-press detection)
 
 ---

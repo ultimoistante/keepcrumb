@@ -207,7 +207,7 @@
 </script>
 
 <Dialog.Root {open} onOpenChange={(next) => !next && close()} closeOnOutsideClick={!editMode}>
-    <Dialog.Content class="flex max-h-[94vh] w-[calc(100%-1rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-lg p-0">
+    <Dialog.Content class="flex max-h-[94vh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg p-0">
         <div class="flex items-center gap-2 border-b py-3 pl-4 pr-12">
             {#if editMode}
                 <Dialog.Title class="sr-only">{note ? "Edit note" : "New note"}</Dialog.Title>

@@ -88,9 +88,9 @@
             <label class="flex h-9 min-w-0 max-w-md flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 text-sm focus-within:ring-2 focus-within:ring-ring">
                 <Search class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <input id="note-search" bind:this={searchInput} type="search" class="w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground" placeholder="Search notes…" aria-label="Search notes" bind:value={$searchQuery} />
-                <kbd class="hidden rounded border bg-muted px-1.5 text-[10px] text-muted-foreground lg:inline">Ctrl K</kbd>
+                <kbd class="hidden shrink-0 whitespace-nowrap rounded border bg-muted px-1.5 text-[10px] text-muted-foreground lg:inline">Ctrl K</kbd>
             </label>
-            <div class="flex-1" />
+            <div class="hidden flex-1 md:block" />
         {/if}
 
         <ThemeToggle />

@@ -303,7 +303,7 @@
 
     {#if showEmojiPicker}
         <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="flex justify-center border-b p-2" use:emojiPicker on:keydown={panelKeydown} />
+        <div class="emoji-panel border-b p-2" use:emojiPicker on:keydown={panelKeydown} />
     {/if}
 
     {#if showLinkInput}
@@ -363,6 +363,12 @@
 {/if}
 
 <style>
+    .emoji-panel :global(em-emoji-picker) {
+        width: 100%;
+        max-width: none;
+        height: 18rem;
+        min-height: 0;
+    }
     :global(.ProseMirror p.is-editor-empty:first-child::before) {
         content: attr(data-placeholder);
         float: left;

@@ -29,6 +29,8 @@
         --radius: 0.5rem;
     }
 
+    .dark { color-scheme: dark; }
+
     [data-palette="zinc"] {
         --background: 0 0% 100%;
         --foreground: 240 10% 3.9%;
@@ -285,3 +287,14 @@ ul[data-type="taskList"] li>div {
 .prose.note-preview :where(h1, h2, h3) { font-size: 1em; margin: 0.4em 0; }
 .prose.note-preview :where(p, ul, ol, pre) { margin: 0.35em 0; }
 .prose.note-preview img { max-height: 6rem; margin: 0.35em 0; }
+
+.prose.note-prose :where(code)::before,
+.prose.note-prose :where(code)::after { content: none; }
+.prose.note-prose :where(code):not(:where(pre *)) { background: hsl(var(--muted)); border-radius: 0.25rem; padding: 0.1em 0.35em; }
+.prose.note-prose li > div > p { margin: 0; }
+.prose.note-prose ul[data-type="taskList"] > li { margin: 0.15em 0; padding-left: 0; }
+.prose.note-prose :where(th, td) { border: 1px solid hsl(var(--border)); padding: 0.35em 0.6em; vertical-align: top; }
+.prose.note-prose :where(th) { background: hsl(var(--muted)); }
+.prose.note-prose :where(th, td) > p { margin: 0; }
+
+.prose.note-preview { mask-image: linear-gradient(to bottom, #000 6.5rem, transparent 8rem); }
