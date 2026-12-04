@@ -19,7 +19,7 @@ import (
 // attachment_count is a correlated subquery (uses idx_attachments_note),
 // so no GROUP BY is needed and the ORDER BY can be served by an index.
 const noteColumns = `n.id, n.user_id, n.title, n.body, n.is_secret, n.body_nonce, n.enc_version,
-	n.is_pinned, n.color, n.created_at, n.updated_at,
+	n.is_pinned, n.color, n.background, n.created_at, n.updated_at,
 	(SELECT COUNT(*) FROM attachments a WHERE a.note_id = n.id) AS attachment_count`
 
 const listNotesQuery = `SELECT ` + noteColumns + `
@@ -111,6 +111,7 @@ type createNoteRequest struct {
 	IsSecret   bool      `json:"is_secret"`
 	Credential string    `json:"credential"` // required when is_secret=true
 	Color      string    `json:"color"`
+	Background string    `json:"background"`
 	Tags       *[]string `json:"tags"` // optional list of tag IDs
 }
 
@@ -128,6 +129,11 @@ func (h *NotesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validateNoteColor(req.Color); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+
+	if err := validateNoteBackground(req.Background); err != nil {
 		jsonError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
@@ -155,9 +161,9 @@ func (h *NotesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, err = h.db.Exec(
-		`INSERT INTO notes (id, user_id, title, body, is_secret, body_nonce, color, enc_version)
-		 VALUES (?,?,?,?,?,?,?,?)`,
-		id, userID, req.Title, body, req.IsSecret, bodyNonce, req.Color, encVersionDEK,
+		`INSERT INTO notes (id, user_id, title, body, is_secret, body_nonce, color, background, enc_version)
+		 VALUES (?,?,?,?,?,?,?,?,?)`,
+		id, userID, req.Title, body, req.IsSecret, bodyNonce, req.Color, req.Background, encVersionDEK,
 	)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to create note")
@@ -184,6 +190,7 @@ type updateNoteRequest struct {
 	Credential string    `json:"credential"` // required when changing secret body or toggling is_secret
 	IsPinned   *bool     `json:"is_pinned"`
 	Color      *string   `json:"color"`
+	Background *string   `json:"background"`
 	Tags       *[]string `json:"tags"` // optional list of tag IDs; nil means no change
 }
 
@@ -220,6 +227,13 @@ func (h *NotesHandler) Update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		note.Color = *req.Color
+	}
+	if req.Background != nil {
+		if err := validateNoteBackground(*req.Background); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		note.Background = *req.Background
 	}
 	if req.IsPinned != nil {
 		note.IsPinned = *req.IsPinned
@@ -275,8 +289,8 @@ func (h *NotesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	// Body columns are written only when this request changes them, so a
 	// metadata update can never put back a stale ciphertext.
-	set := `title=?, is_pinned=?, color=?, updated_at=?`
-	args := []any{note.Title, note.IsPinned, note.Color, now}
+	set := `title=?, is_pinned=?, color=?, background=?, updated_at=?`
+	args := []any{note.Title, note.IsPinned, note.Color, note.Background, now}
 	toggled := req.IsSecret != nil && *req.IsSecret != wasSecret
 	if toggled || req.Body != nil {
 		set += `, body=?, body_nonce=?, is_secret=?, enc_version=?`

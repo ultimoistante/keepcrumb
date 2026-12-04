@@ -30,6 +30,7 @@
 
     function openNote(note: Note) {
         if (note.is_secret && note.is_locked) {
+            noteModalOpen = false; // reached by following a reference
             lockingNote = note;
             unlockModalOpen = true;
         } else {
@@ -108,7 +109,7 @@
     open={noteModalOpen}
     note={editingNote}
     onclose={() => (noteModalOpen = false)}
-    onopenNote={(note) => (editingNote = note)}
+    onopenNote={openNote}
 />
 <UnlockModal open={unlockModalOpen} note={lockingNote} onunlocked={handleUnlocked} onclose={() => (unlockModalOpen = false)} />
 <DeleteNoteDialog note={deletingNote} onclose={() => (deletingNote = null)} />

@@ -12,6 +12,7 @@ type Note struct {
 	EncVersion      int       `db:"enc_version"     json:"-"`
 	IsPinned        bool      `db:"is_pinned"       json:"is_pinned"`
 	Color           string    `db:"color"           json:"color"`
+	Background      string    `db:"background"      json:"background"`
 	CreatedAt       time.Time `db:"created_at"      json:"created_at"`
 	UpdatedAt       time.Time `db:"updated_at"      json:"updated_at"`
 	AttachmentCount int       `db:"attachment_count" json:"attachment_count"`
@@ -27,6 +28,7 @@ type NoteResponse struct {
 	IsLocked        bool        `json:"is_locked"` // true when secret and not yet unlocked in this request
 	IsPinned        bool        `json:"is_pinned"`
 	Color           string      `json:"color"`
+	Background      string      `json:"background"`
 	Tags            []TagPublic `json:"tags"`
 	CreatedAt       time.Time   `json:"created_at"`
 	UpdatedAt       time.Time   `json:"updated_at"`
@@ -45,6 +47,7 @@ func (n *Note) ToResponse(decryptedBody *string, tags []TagPublic) NoteResponse 
 		IsLocked:        n.IsSecret && decryptedBody == nil,
 		IsPinned:        n.IsPinned,
 		Color:           n.Color,
+		Background:      n.Background,
 		Tags:            tags,
 		CreatedAt:       n.CreatedAt,
 		UpdatedAt:       n.UpdatedAt,

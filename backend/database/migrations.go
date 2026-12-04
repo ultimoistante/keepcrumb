@@ -37,6 +37,10 @@ ALTER TABLE users DROP COLUMN vault_pass_hash;
 ALTER TABLE users DROP COLUMN vault_salt;
 `
 
+const schemaV5 = `
+ALTER TABLE notes ADD COLUMN background TEXT NOT NULL DEFAULT '';
+`
+
 // migrations[i] brings the schema from version i to i+1. Append only:
 // never edit or reorder an entry that has been released.
 var migrations = []string{
@@ -44,6 +48,7 @@ var migrations = []string{
 	schemaV2, // v2: vault envelope encryption
 	schemaV3, // v3: list index, drop redundant indexes
 	schemaV4, // v4: password-only vault
+	schemaV5, // v5: note background pattern
 }
 
 func migrate(db *sqlx.DB) error {

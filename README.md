@@ -14,7 +14,9 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, and a singl
 - **Multi-user** — single SQLite database with per-user data isolation
 - **Admin user management** — admin users can create, edit and delete accounts from the admin page (useful when self-registration is disabled)
 - **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; the Android app keeps the refresh token in the Android Keystore instead of an httpOnly cookie
-- **Pinning, search, color labels, tags**
+- **Colours and backgrounds** — each note can be tinted with one of eleven colours and given one of eight patterns
+- **Checklists** — nested to any depth, reordered by dragging (mouse or touch), ticked directly while reading; completed items are gathered at the bottom. In secret notes, ticking needs edit mode
+- **Pinning, search, tags**
 - **Note cards** — show last-modified timestamp, attachment count badge, secret/pinned badges
 - **Light / dark theme** with system preference detection, and three colour palettes (Crumb, Zinc, Teal) chosen in Settings
 - **One responsive interface** built with shadcn-svelte components; on narrow screens it has a bottom bar, a floating new-note button and full-screen dialogs
