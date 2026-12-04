@@ -8,6 +8,8 @@
     import Link from "@lucide/svelte/icons/link";
     import List from "@lucide/svelte/icons/list";
     import ListChecks from "@lucide/svelte/icons/list-checks";
+    import IndentDecrease from "@lucide/svelte/icons/list-indent-decrease";
+    import IndentIncrease from "@lucide/svelte/icons/list-indent-increase";
     import ListOrdered from "@lucide/svelte/icons/list-ordered";
     import Minus from "@lucide/svelte/icons/minus";
     import Quote from "@lucide/svelte/icons/quote";
@@ -68,6 +70,16 @@
     <Button label="Undo" disabled={!can().undo()} onclick={() => run().undo().run()}><Undo class={icon} /></Button>
     <Button label="Redo" disabled={!can().redo()} onclick={() => run().redo().run()}><Redo class={icon} /></Button>
 </div>
+
+<!-- A row of its own, so that nesting is within reach on narrow screens. -->
+{#if active("taskItem") || active("listItem")}
+    {@const item = active("taskItem") ? "taskItem" : "listItem"}
+    <div class="flex items-center gap-0.5 border-b bg-muted px-2 py-1" role="toolbar" aria-label="List">
+        <span class="mr-1 shrink-0 text-xs text-muted-foreground">List</span>
+        <Button label="Outdent" disabled={!can().liftListItem(item)} onclick={() => run().liftListItem(item).run()}><IndentDecrease class={icon} />Outdent</Button>
+        <Button label="Indent" disabled={!can().sinkListItem(item)} onclick={() => run().sinkListItem(item).run()}><IndentIncrease class={icon} />Indent</Button>
+    </div>
+{/if}
 
 {#if active("table")}
     <div class="flex items-center gap-0.5 overflow-x-auto border-b bg-muted px-2 py-1 sm:flex-wrap" role="toolbar" aria-label="Table">

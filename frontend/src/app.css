@@ -240,51 +240,72 @@
     content: attr(data-placeholder);
 }
 
-/* Task list (checkboxes) */
-.tiptap ul[data-type="taskList"] {
-    @apply list-none pl-0;
-}
-
-.tiptap ul[data-type="taskList"] li {
-    @apply flex items-center gap-2 my-0;
-}
-
-.tiptap ul[data-type="taskList"] li>label {
-    @apply flex items-center;
-}
-
-.tiptap ul[data-type="taskList"] li>label input[type="checkbox"] {
-    @apply w-4 h-4 accent-primary cursor-pointer;
-}
-
-.tiptap ul[data-type="taskList"] li>div {
-    @apply flex-1;
-}
-
-/* Nested task lists */
-.tiptap ul[data-type="taskList"] ul[data-type="taskList"] {
-    @apply pl-5 mt-1;
-}
-
-/* Task list styles for read-only rendered HTML (note cards, modal preview) */
+/* Task lists, in the editor and in rendered notes */
 ul[data-type="taskList"] {
-    @apply list-none pl-0 m-0;
+    @apply list-none pl-0 my-0;
 }
 
 ul[data-type="taskList"] li {
-    @apply flex items-center gap-2 my-0;
+    @apply flex items-start gap-2 my-0 pl-0;
 }
 
+/* The box stays on the first line, however much is nested below. */
 ul[data-type="taskList"] li>label {
-    @apply flex items-center;
+    @apply flex shrink-0 items-center;
+    height: 1.75em;
 }
 
 ul[data-type="taskList"] li>label input[type="checkbox"] {
-    @apply w-4 h-4 accent-primary cursor-pointer;
+    @apply w-4 h-4 accent-primary cursor-pointer disabled:cursor-default;
 }
 
 ul[data-type="taskList"] li>div {
-    @apply flex-1;
+    @apply min-w-0 flex-1;
+}
+
+ul[data-type="taskList"] li>div>p {
+    @apply my-0;
+    line-height: 1.75em;
+}
+
+ul[data-type="taskList"] li[data-checked="true"]>div>p {
+    @apply line-through opacity-60;
+}
+
+/* Completed items, gathered while reading */
+details.done-items {
+    @apply my-2 border-t pt-2;
+}
+
+details.done-items>summary {
+    @apply cursor-pointer select-none text-sm text-muted-foreground;
+}
+
+/* Reorder handle (editor only) */
+.task-drag {
+    @apply flex w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+    height: 1.75em;
+}
+
+.task-drag::before {
+    content: "⠿";
+    line-height: 1;
+}
+
+li[data-dragging]>.task-drag {
+    cursor: grabbing;
+}
+
+li[data-dragging] {
+    @apply opacity-50;
+}
+
+li[data-drop="before"] {
+    box-shadow: 0 -2px 0 var(--primary);
+}
+
+li[data-drop="after"] {
+    box-shadow: 0 2px 0 var(--primary);
 }
 
 /* Headings */

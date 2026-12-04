@@ -1,7 +1,8 @@
 <script lang="ts">
     import { cn } from "$lib/utils";
     import { fullscreenOnNarrow } from "./app/fullscreen";
-    import { untrack } from "svelte";
+    import { tick, untrack } from "svelte";
+    import { renderTasks, toggleTask } from "$lib/notes/checklist";
     import { sanitizeHtml } from "$lib/sanitize";
     import Lock from "@lucide/svelte/icons/lock";
     import Pencil from "@lucide/svelte/icons/pencil";
@@ -68,14 +69,15 @@
         error = "";
     }
 
-    // Reset form when modal opens — tracked with a prev-value guard so that
-    // reactive updates to `note` (e.g. store re-emissions) never reset editMode
-    // while the modal is already open and the user may be editing.
-    let _prevOpen = false; // plain: it only guards the effect below
+    // Fill the form when the window opens or shows another note (a followed
+    // reference). Guarded by the note id, so that other updates of `note` never
+    // reset what the user is editing.
+    let shown: string | null = null; // plain: it only guards the effect below
     $effect.pre(() => {
-        if (open !== _prevOpen) {
-            _prevOpen = open;
-            if (open) untrack(() => {
+        const next = open ? (note?.id ?? "new") : null;
+        if (next !== shown) {
+            shown = next;
+            if (next) untrack(() => {
                 saved = note
                     ? { title: note.title, body: note.body ?? "", is_secret: note.is_secret, color: note.color, background: note.background, tags: note.tags }
                     : { title: "", body: "", is_secret: false, color: "", background: "", tags: [] };
@@ -92,6 +94,35 @@
             });
         }
     });
+
+    // Ticking while reading. Saving a secret note needs the vault password, so
+    // its boxes can only be changed while editing.
+    let canTick = $derived(!!note && !note.is_secret);
+    let showDone = $state(true);
+    let reading = $state<HTMLElement>();
+    let saves: Promise<unknown> = Promise.resolve();
+
+    async function handleTick(event: Event) {
+        const box = event.target as HTMLInputElement;
+        const index = box.closest("li[data-task]")?.getAttribute("data-task");
+        if (!note || !canTick || index == null) return;
+        const id = note.id;
+        const next = toggleTask(body, Number(index));
+        body = next;
+        // One at a time, so that quick ticks reach the server in order.
+        saves = saves.then(async () => {
+            try {
+                await notesStore.update(id, { body: next });
+                if (shown === id) saved.body = next;
+            } catch (e) {
+                if (shown === id) body = saved.body;
+                toast.error(e instanceof Error ? e.message : "Failed to save the list");
+            }
+        });
+        // The list is redrawn: keep the keyboard where it was.
+        await tick();
+        reading?.querySelector<HTMLElement>(`li[data-task="${index}"] > label > input`)?.focus();
+    }
 
     /** While reading, a new colour or background is saved at once; while editing, with the note. */
     async function restyle(patch: { color?: string; background?: string }) {
@@ -221,6 +252,13 @@
      */
     function handleViewClick(event: MouseEvent) {
         const target = event.target as HTMLElement;
+        const summary = target.closest("details.done-items > summary");
+        if (summary) {
+            // Remembered here, because ticking redraws the list.
+            event.preventDefault();
+            showDone = !showDone;
+            return;
+        }
         const anchor = target.closest("a") as HTMLAnchorElement | null;
         if (!anchor) return;
         const href = anchor.getAttribute("href") ?? "";
@@ -305,9 +343,9 @@
             {:else}
                 <!-- svelte-ignore a11y_click_events_have_key_events -->
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <div class="prose prose-sm note-prose min-h-[120px] max-w-none break-words" onclick={handleViewClick}>
+                <div bind:this={reading} class="prose prose-sm note-prose min-h-[120px] max-w-none break-words" onclick={handleViewClick} onchange={handleTick}>
                     {#if body}
-                        {@html sanitizeHtml(body)}
+                        {@html renderTasks(sanitizeHtml(body), { interactive: canTick, expanded: showDone })}
                     {:else}
                         <p class="italic text-muted-foreground">Empty note</p>
                     {/if}

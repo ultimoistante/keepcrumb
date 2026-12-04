@@ -3,7 +3,7 @@
     import { Editor } from "@tiptap/core";
     import StarterKit from "@tiptap/starter-kit";
     import TaskList from "@tiptap/extension-task-list";
-    import TaskItem from "@tiptap/extension-task-item";
+    import { Checklist } from "$lib/editor/checklist";
     import Placeholder from "@tiptap/extension-placeholder";
     import Link from "@tiptap/extension-link";
     import Table from "@tiptap/extension-table";
@@ -87,7 +87,7 @@
             extensions: [
                 StarterKit,
                 TaskList.configure({ HTMLAttributes: { class: "task-list" } }),
-                TaskItem.configure({ nested: true }),
+                Checklist.configure({ nested: true }),
                 Placeholder.configure({ placeholder }),
                 Link.configure({
                     openOnClick: false,
@@ -391,22 +391,6 @@
         color: var(--muted-foreground);
         pointer-events: none;
         height: 0;
-    }
-    :global(.task-list) {
-        list-style: none;
-        padding-left: 0;
-    }
-    :global(.task-list li) {
-        display: flex;
-        align-items: flex-start;
-        gap: 0.4rem;
-    }
-    :global(.task-list li > label) {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        cursor: pointer;
-        margin-top: 0.1rem;
     }
     :global(.ProseMirror table) {
         border-collapse: collapse;

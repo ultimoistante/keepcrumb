@@ -10,6 +10,7 @@
     import type { Note } from "$lib/api/client";
     import { toast } from "svelte-sonner";
     import { appearanceClass, appearanceStyle } from "$lib/notes/appearance";
+    import { previewTasks } from "$lib/notes/checklist";
     import { notesStore } from "$lib/stores/notes";
     import AppearancePicker from "./note/AppearancePicker.svelte";
     import { shortDate } from "$lib/notes/format";
@@ -35,6 +36,7 @@
     }
 
     let title = $derived(note.title || "Untitled");
+    let preview = $derived(previewTasks(sanitizeHtml(note.body)));
 </script>
 
 <Card.Root class={cn("group relative min-w-0 gap-2 p-4 text-base transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring", appearanceClass(note.color, note.background))} style={appearanceStyle(note.color, note.background)}>
@@ -58,8 +60,11 @@
         <p class="pointer-events-none flex items-center gap-2 py-3 text-sm text-muted-foreground"><Lock class="h-4 w-4" />Locked content</p>
     {:else if note.body}
         <div class="note-preview prose prose-sm note-prose pointer-events-none max-h-32 max-w-none overflow-hidden break-words">
-            {@html sanitizeHtml(note.body)}
+            {@html preview.html}
         </div>
+        {#if preview.completed}
+            <p class="pointer-events-none text-sm text-muted-foreground">{preview.completed} completed</p>
+        {/if}
     {:else}
         <p class="pointer-events-none text-sm italic text-muted-foreground">Empty note</p>
     {/if}
