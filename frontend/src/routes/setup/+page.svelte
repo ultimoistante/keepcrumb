@@ -5,6 +5,7 @@
     import { appInitialized } from "$lib/stores/appState";
 
     let username = "admin";
+    let setupToken = "";
     let email = "";
     let password = "";
     let confirmPassword = "";
@@ -34,6 +35,7 @@
                 email: email.trim(),
                 password,
                 allow_self_registration: allowSelfReg,
+                setup_token: setupToken.trim(),
             });
             // Mark app as initialized BEFORE navigating so the layout guard allows it
             appInitialized.set(true);
@@ -68,6 +70,14 @@
             </div>
 
             <form on:submit|preventDefault={initialize} class="flex flex-col gap-4">
+                <!-- Setup token -->
+                <div class="form-control">
+                    <label class="flex flex-col gap-1.5 pb-1" for="setup-token">
+                        <span class="font-medium">Setup token</span>
+                    </label>
+                    <input id="setup-token" type="text" placeholder="Printed in the server log at first start" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono" bind:value={setupToken} autocomplete="off" required />
+                </div>
+
                 <!-- Username -->
                 <div class="form-control">
                     <label class="flex flex-col gap-1.5 pb-1" for="username">

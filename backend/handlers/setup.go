@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"crypto/subtle"
+	"log"
 	"net/http"
 	"strings"
 
@@ -10,12 +12,25 @@ import (
 )
 
 type SetupHandler struct {
-	db  *sqlx.DB
-	cfg *config.Config
+	db    *sqlx.DB
+	cfg   *config.Config
+	token string
 }
 
+// NewSetupHandler prepares first-run setup. When the app is not initialised
+// and SETUP_TOKEN is unset, a one-time token is generated and printed to the
+// log: only someone with access to the server logs can create the admin.
 func NewSetupHandler(db *sqlx.DB, cfg *config.Config) *SetupHandler {
-	return &SetupHandler{db: db, cfg: cfg}
+	h := &SetupHandler{db: db, cfg: cfg, token: cfg.SetupToken}
+	if !IsInitialized(db) && h.token == "" {
+		t, err := utils.RandomID(18)
+		if err != nil {
+			panic("setup: cannot generate token: " + err.Error())
+		}
+		h.token = t
+		log.Printf("════════ FIRST-RUN SETUP TOKEN: %s ════════", t)
+	}
+	return h
 }
 
 // ── Status ────────────────────────────────────────────────────────────────────
@@ -56,6 +71,7 @@ type setupRequest struct {
 	Email                string `json:"email"`
 	Password             string `json:"password"`
 	AllowSelfRegistration bool   `json:"allow_self_registration"`
+	SetupToken            string `json:"setup_token"`
 }
 
 func (h *SetupHandler) Initialize(w http.ResponseWriter, r *http.Request) {
@@ -70,6 +86,11 @@ func (h *SetupHandler) Initialize(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
+	if h.token == "" || subtle.ConstantTimeCompare([]byte(req.SetupToken), []byte(h.token)) != 1 {
+		jsonError(w, http.StatusForbidden, "invalid setup token")
+		return
+	}
+
 	req.Username = strings.TrimSpace(req.Username)
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 

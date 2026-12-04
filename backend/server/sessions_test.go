@@ -115,3 +115,17 @@ func TestAdminPasswordChangeRevokesSessions(t *testing.T) {
 	resp = env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(bob.RefreshCookie))
 	env.ExpectStatus(resp, http.StatusUnauthorized)
 }
+
+func TestSetupRequiresToken(t *testing.T) {
+	env := testenv.New(t)
+	body := func(tok string) map[string]any {
+		return map[string]any{
+			"username": "admin", "email": "admin@example.com", "password": testenv.DefaultPassword,
+			"allow_self_registration": false, "setup_token": tok,
+		}
+	}
+	env.ExpectStatus(env.Do("POST", "/api/setup", body("")), http.StatusForbidden)
+	env.ExpectStatus(env.Do("POST", "/api/setup", body("wrong")), http.StatusForbidden)
+	env.ExpectStatus(env.Do("POST", "/api/setup", body(env.Cfg.SetupToken)), http.StatusCreated)
+	env.ExpectStatus(env.Do("POST", "/api/setup", body(env.Cfg.SetupToken)), http.StatusConflict)
+}

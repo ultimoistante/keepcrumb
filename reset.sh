@@ -32,5 +32,6 @@ sleep 2
 
 STATUS=$(curl -s http://localhost:8080/api/setup/status 2>/dev/null)
 echo -e "${GREEN}Backend ready. Setup status: ${STATUS}${NC}"
+echo -e "${YELLOW}Setup token:${NC} $(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/migajas-backend.log | tail -1 | cut -d' ' -f4)"
 echo -e "${GREEN}Backend PID: $BACKEND_PID (log: /tmp/migajas-backend.log)${NC}"
 echo -e "${GREEN}Open http://localhost:5173 and you will be taken to the setup page.${NC}"

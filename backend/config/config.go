@@ -12,6 +12,7 @@ import (
 )
 
 type Config struct {
+	SetupToken               string
 	CookieSecure             bool
 	TrustedProxies           []*net.IPNet
 	Port                     string
@@ -41,6 +42,7 @@ func Load() (*Config, error) {
 		AuthRateLimitPerMin:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
 		APIRateLimitPerMin:       getEnvInt("API_RATE_LIMIT_PER_MIN", 200),
 		CookieSecure:             getEnvBool("COOKIE_SECURE", true),
+		SetupToken:               os.Getenv("SETUP_TOKEN"),
 	}
 	if len(cfg.JWTSecret) < minSecretLen {
 		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")

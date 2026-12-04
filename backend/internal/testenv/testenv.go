@@ -45,6 +45,7 @@ func New(t *testing.T, mutators ...func(*config.Config)) *Env {
 		AuthRateLimitPerMin: 1000,
 		APIRateLimitPerMin:  10000,
 		CookieSecure:        true,
+		SetupToken:          "test-setup-token",
 	}
 	for _, m := range mutators {
 		m(cfg)
@@ -144,6 +145,7 @@ func (e *Env) SetupAdmin() Session {
 		"email":                   "admin@example.com",
 		"password":                DefaultPassword,
 		"allow_self_registration": true,
+		"setup_token":             e.Cfg.SetupToken,
 	})
 	e.ExpectStatus(resp, http.StatusCreated)
 	return e.Login("admin", DefaultPassword)

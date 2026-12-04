@@ -159,6 +159,7 @@ export interface SetupPayload {
     email: string;
     password: string;
     allow_self_registration: boolean;
+    setup_token: string;
 }
 
 // ── Setup ────────────────────────────────────────────────────────────────────

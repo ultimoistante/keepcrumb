@@ -23,6 +23,9 @@ cd "$ROOT/frontend" && npm run dev > /tmp/migajas-frontend.log 2>&1 &
 FRONTEND_PID=$!
 disown $FRONTEND_PID
 
+sleep 2
+TOKEN_LINE=$(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/migajas-backend.log | tail -1)
+[ -n "$TOKEN_LINE" ] && echo -e "${YELLOW}${TOKEN_LINE}${NC}"
 echo -e "${GREEN}Both servers running.${NC}"
 echo "  Backend:  http://localhost:8080  (log: /tmp/migajas-backend.log)"
 echo "  Frontend: http://localhost:5173  (log: /tmp/migajas-frontend.log)"

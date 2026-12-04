@@ -5,6 +5,7 @@
     import { appInitialized } from "$lib/stores/appState";
 
     let username = "admin";
+    let setupToken = "";
     let email = "";
     let password = "";
     let confirmPassword = "";
@@ -33,6 +34,7 @@
                 email: email.trim(),
                 password,
                 allow_self_registration: allowSelfReg,
+                setup_token: setupToken.trim(),
             });
             appInitialized.set(true);
             await authStore.login(username.trim(), password);
@@ -55,6 +57,11 @@
         </div>
 
         <form on:submit|preventDefault={initialize} class="setup-form">
+            <div class="field">
+                <label for="s-token" class="field-label">Setup token</label>
+                <input id="s-token" type="text" class="field-input" placeholder="From the server log" bind:value={setupToken} autocomplete="off" autocapitalize="none" required />
+            </div>
+
             <div class="field">
                 <label for="s-username" class="field-label">Username</label>
                 <input id="s-username" type="text" class="field-input" placeholder="admin" bind:value={username} autocomplete="username" autocapitalize="none" required />
