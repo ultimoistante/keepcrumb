@@ -84,6 +84,7 @@ Open **http://localhost:5173** in your browser.
 
 ```bash
 # Terminal 1 – backend
+. scripts/dev-env.sh
 cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend . && ./migajas-backend
 
 # Terminal 2 – frontend
@@ -109,17 +110,10 @@ The mobile app is a self-contained Capacitor + Svelte SPA located in `mobile/`. 
 
 ### Backend CORS configuration for mobile
 
-The backend must allow requests from Capacitor's origin. Set the `ADDITIONAL_ALLOWED_ORIGINS` environment variable before starting the backend:
+Capacitor WebView origins (`https://localhost`, `http://localhost`, `capacitor://localhost`) are always allowed. Add other origins (exact scheme, host and port) with `ADDITIONAL_ALLOWED_ORIGINS`, for example the mobile Vite dev server:
 
 ```bash
-# Android (Capacitor uses http scheme by default for Android)
-export ADDITIONAL_ALLOWED_ORIGINS="http://localhost"
-
-# iOS
-export ADDITIONAL_ALLOWED_ORIGINS="capacitor://localhost"
-
-# Both at once
-export ADDITIONAL_ALLOWED_ORIGINS="http://localhost,capacitor://localhost"
+export ADDITIONAL_ALLOWED_ORIGINS="http://localhost:5174"
 ```
 
 ### 1. Install dependencies
@@ -238,13 +232,19 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | `PORT`                     | `8080`                         | HTTP listen port                          |
 | `DB_PATH`                  | `./migajas.db`                 | SQLite file path                          |
 | `ATTACHMENTS_DIR`          | `./attachments`                | Directory where uploaded files are stored |
-| `JWT_SECRET`               | *(dev default — change this!)* | Access token signing secret               |
-| `JWT_REFRESH_SECRET`       | *(dev default — change this!)* | Refresh token signing secret              |
+| `JWT_SECRET`               | **required**                   | Access token signing secret, ≥ 32 characters (`openssl rand -base64 48`) |
 | `ACCESS_TOKEN_TTL_MINUTES` | `15`                           | Access token lifetime                     |
 | `REFRESH_TOKEN_TTL_DAYS`   | `7`                            | Refresh token lifetime                    |
 | `FRONTEND_URL`             | `http://localhost:5173`        | CORS allowed origin (web frontend)        |
 | `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (e.g. `http://localhost,capacitor://localhost` for the mobile client) |
-| `ALLOW_SELF_REGISTRATION`  | `true`                         | Allow public account creation             |
+| `TRUSTED_PROXIES`          | *(empty)*                      | CIDRs/IPs of reverse proxies whose `X-Forwarded-For` is trusted, e.g. `127.0.0.1/32,::1/128` |
+| `COOKIE_SECURE`            | `true`                         | `Secure` flag on the refresh cookie and HSTS. Set `false` only for plain-HTTP development |
+| `AUTH_RATE_LIMIT_PER_MIN`  | `20`                           | Requests/minute per IP on public auth endpoints |
+| `API_RATE_LIMIT_PER_MIN`   | `200`                          | Requests/minute per IP on authenticated endpoints |
+
+`./run.sh` and `./reset.sh` generate development secrets in `backend/.dev-secrets` (git-ignored). Never use that file in production.
+
+Behind a reverse proxy set `TRUSTED_PROXIES`, otherwise all users share the proxy IP for rate limiting.
 
 ---
 
