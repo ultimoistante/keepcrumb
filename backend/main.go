@@ -27,6 +27,11 @@ func main() {
 	}
 	defer db.Close()
 	log.Println("database ready:", cfg.DatabasePath)
+	if n, err := database.SweepOrphanAttachments(db, cfg.AttachmentsDir); err != nil {
+		log.Printf("attachment sweep: %v", err)
+	} else if n > 0 {
+		log.Printf("removed %d orphan attachment files", n)
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

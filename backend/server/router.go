@@ -21,10 +21,10 @@ import (
 func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 	vaultSvc := vault.NewService(db, vault.NewKeyring([]byte(cfg.VaultPepper), 2))
 	authHandler := handlers.NewAuthHandler(db, cfg, vaultSvc)
-	notesHandler := handlers.NewNotesHandler(db, vaultSvc)
+	notesHandler := handlers.NewNotesHandler(db, vaultSvc, cfg.AttachmentsDir)
 	setupHandler := handlers.NewSetupHandler(db, cfg)
 	attachmentsHandler := handlers.NewAttachmentsHandler(db, cfg.AttachmentsDir, cfg.MaxUploadBytes)
-	adminHandler := handlers.NewAdminHandler(db)
+	adminHandler := handlers.NewAdminHandler(db, cfg.AttachmentsDir)
 	tagsHandler := handlers.NewTagsHandler(db)
 
 	r := chi.NewRouter()

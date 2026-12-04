@@ -14,11 +14,12 @@ import (
 )
 
 type AdminHandler struct {
-	db *sqlx.DB
+	db             *sqlx.DB
+	attachmentsDir string
 }
 
-func NewAdminHandler(db *sqlx.DB) *AdminHandler {
-	return &AdminHandler{db: db}
+func NewAdminHandler(db *sqlx.DB, attachmentsDir string) *AdminHandler {
+	return &AdminHandler{db: db, attachmentsDir: attachmentsDir}
 }
 
 // requireAdmin looks up the calling user and returns 403 if not admin.
@@ -312,6 +313,11 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusConflict, "cannot delete the last admin")
 		return
 	}
+	var stored []string
+	if err := tx.Select(&stored, `SELECT stored_name FROM attachments WHERE user_id=?`, targetID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
 	if _, err := tx.Exec(`DELETE FROM users WHERE id=?`, targetID); err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to delete user")
 		return
@@ -320,6 +326,7 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "failed to delete user")
 		return
 	}
+	removeStoredFiles(h.attachmentsDir, stored)
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "user deleted"})
 }
 

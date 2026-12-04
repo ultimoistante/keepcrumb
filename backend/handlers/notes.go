@@ -16,12 +16,13 @@ import (
 )
 
 type NotesHandler struct {
-	db    *sqlx.DB
-	vault *vault.Service
+	db             *sqlx.DB
+	vault          *vault.Service
+	attachmentsDir string
 }
 
-func NewNotesHandler(db *sqlx.DB, v *vault.Service) *NotesHandler {
-	return &NotesHandler{db: db, vault: v}
+func NewNotesHandler(db *sqlx.DB, v *vault.Service, attachmentsDir string) *NotesHandler {
+	return &NotesHandler{db: db, vault: v, attachmentsDir: attachmentsDir}
 }
 
 // ── List notes ────────────────────────────────────────────────────────────────
@@ -275,16 +276,23 @@ func (h *NotesHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	noteID := chi.URLParam(r, "id")
 
+	var stored []string
+	if err := h.db.Select(&stored,
+		`SELECT stored_name FROM attachments WHERE note_id=? AND user_id=?`, noteID, userID,
+	); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to delete note")
+		return
+	}
 	res, err := h.db.Exec(`DELETE FROM notes WHERE id=? AND user_id=?`, noteID, userID)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to delete note")
 		return
 	}
-	n, _ := res.RowsAffected()
-	if n == 0 {
+	if n, _ := res.RowsAffected(); n == 0 {
 		jsonError(w, http.StatusNotFound, "note not found")
 		return
 	}
+	removeStoredFiles(h.attachmentsDir, stored) // rows went with ON DELETE CASCADE
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "note deleted"})
 }
 

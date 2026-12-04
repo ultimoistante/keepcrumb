@@ -120,3 +120,38 @@ func TestForeignAttachmentIs404(t *testing.T) {
 	env.ExpectStatus(env.Do("GET", "/api/attachments/"+att.ID+"/content", nil, testenv.WithToken(bob.AccessToken)), http.StatusNotFound)
 	env.ExpectStatus(env.Do("DELETE", "/api/attachments/"+att.ID, nil, testenv.WithToken(bob.AccessToken)), http.StatusNotFound)
 }
+
+func countFiles(t *testing.T, dir string) int {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(entries)
+}
+
+func TestDeletingNoteRemovesFiles(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	note := env.CreateNote(s, "n")
+	env.ExpectStatus(env.Upload(s, note, "a.txt", "text/plain", []byte("a")), http.StatusCreated)
+	if countFiles(t, env.Cfg.AttachmentsDir) != 1 {
+		t.Fatal("expected 1 file")
+	}
+	env.ExpectStatus(env.Do("DELETE", "/api/notes/"+note, nil, testenv.WithToken(s.AccessToken)), http.StatusOK)
+	if n := countFiles(t, env.Cfg.AttachmentsDir); n != 0 {
+		t.Fatalf("%d orphan files", n)
+	}
+}
+
+func TestDeletingUserRemovesFiles(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+	bob := env.CreateUser(admin, "bob")
+	note := env.CreateNote(bob, "n")
+	env.ExpectStatus(env.Upload(bob, note, "a.txt", "text/plain", []byte("a")), http.StatusCreated)
+	env.ExpectStatus(env.Do("DELETE", "/api/admin/users/"+bob.UserID, nil, testenv.WithToken(admin.AccessToken)), http.StatusOK)
+	if n := countFiles(t, env.Cfg.AttachmentsDir); n != 0 {
+		t.Fatalf("%d orphan files", n)
+	}
+}
