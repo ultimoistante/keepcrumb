@@ -413,6 +413,9 @@
                             </label>
                             {#if isSecret || note?.is_secret}
                                 <input type="password" class="cred-input" placeholder="Vault PIN or password{secretStateChanged ? ' (required to change)' : ''}" bind:value={credential} />
+                                {#if secretStateChanged && isSecret}
+                                    <p class="cred-hint">The note body will be encrypted on the server with your vault key. Attachments are not encrypted.</p>
+                                {/if}
                             {/if}
                         </div>
                     {/if}
@@ -901,6 +904,12 @@
 
     .toggle-track.on::after {
         transform: translateX(18px);
+    }
+
+    .cred-hint {
+        font-size: 12px;
+        color: var(--color-text-muted);
+        margin: 6px 0 0;
     }
 
     .cred-input {
