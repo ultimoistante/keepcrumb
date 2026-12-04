@@ -23,7 +23,7 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 	authHandler := handlers.NewAuthHandler(db, cfg, vaultSvc)
 	notesHandler := handlers.NewNotesHandler(db, vaultSvc)
 	setupHandler := handlers.NewSetupHandler(db, cfg)
-	attachmentsHandler := handlers.NewAttachmentsHandler(db, cfg.AttachmentsDir)
+	attachmentsHandler := handlers.NewAttachmentsHandler(db, cfg.AttachmentsDir, cfg.MaxUploadBytes)
 	adminHandler := handlers.NewAdminHandler(db)
 	tagsHandler := handlers.NewTagsHandler(db)
 
@@ -33,20 +33,22 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 	r.Use(chiMiddleware.RequestID)
 	r.Use(chiMiddleware.Logger)
 	r.Use(chiMiddleware.Recoverer)
-	r.Use(chiMiddleware.Timeout(30 * time.Second))
-
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc:  cfg.IsOriginAllowed,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Content-Disposition", "X-Client-Type"},
-		ExposedHeaders:   []string{"Content-Disposition"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "Content-Disposition", "X-Client-Type", "Range"},
+		ExposedHeaders:   []string{"Content-Disposition", "Content-Range", "Accept-Ranges"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
-
 	r.Use(securityHeaders(cfg.CookieSecure))
 
+	// JSON endpoints get a 30 s budget. Upload/download stream large bodies
+	// and rely on the http.Server Read/WriteTimeout instead.
+	jsonTimeout := chiMiddleware.Timeout(30 * time.Second)
+
 	r.Group(func(r chi.Router) {
+		r.Use(jsonTimeout)
 		r.Use(httprate.LimitByIP(cfg.AuthRateLimitPerMin, time.Minute))
 
 		r.Get("/api/setup/status", setupHandler.Status)
@@ -62,35 +64,40 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 		r.Use(middleware.Auth(cfg.JWTSecret))
 		r.Use(httprate.LimitByIP(cfg.APIRateLimitPerMin, time.Minute))
 
-		r.Get("/api/auth/me", authHandler.Me)
-		r.Post("/api/auth/vault", authHandler.SetupVault)
-		r.Patch("/api/auth/vault", authHandler.SetVaultCredential)
-		r.Post("/api/auth/vault/migrate", authHandler.MigrateVault)
-
-		r.Get("/api/notes", notesHandler.List)
-		r.Post("/api/notes", notesHandler.Create)
-		r.Get("/api/notes/{id}", notesHandler.Get)
-		r.Put("/api/notes/{id}", notesHandler.Update)
-		r.Delete("/api/notes/{id}", notesHandler.Delete)
-		r.Post("/api/notes/{id}/unlock", notesHandler.Unlock)
-
 		r.Post("/api/notes/{id}/attachments", attachmentsHandler.Upload)
-		r.Get("/api/notes/{id}/attachments", attachmentsHandler.List)
-		r.Delete("/api/attachments/{id}", attachmentsHandler.Delete)
 		r.Get("/api/attachments/{id}/content", attachmentsHandler.Serve)
 
-		r.Get("/api/tags", tagsHandler.List)
-		r.Post("/api/tags", tagsHandler.Create)
-		r.Put("/api/tags/{id}", tagsHandler.Update)
-		r.Delete("/api/tags/{id}", tagsHandler.Delete)
+		r.Group(func(r chi.Router) {
+			r.Use(jsonTimeout)
 
-		r.Get("/api/admin/users", adminHandler.ListUsers)
-		r.Post("/api/admin/users", adminHandler.CreateUser)
-		r.Put("/api/admin/users/{id}", adminHandler.UpdateUser)
-		r.Delete("/api/admin/users/{id}", adminHandler.DeleteUser)
+			r.Get("/api/auth/me", authHandler.Me)
+			r.Post("/api/auth/vault", authHandler.SetupVault)
+			r.Patch("/api/auth/vault", authHandler.SetVaultCredential)
+			r.Post("/api/auth/vault/migrate", authHandler.MigrateVault)
 
-		r.Get("/api/admin/settings", adminHandler.GetSettings)
-		r.Put("/api/admin/settings/self-registration", adminHandler.UpdateSelfRegistration)
+			r.Get("/api/notes", notesHandler.List)
+			r.Post("/api/notes", notesHandler.Create)
+			r.Get("/api/notes/{id}", notesHandler.Get)
+			r.Put("/api/notes/{id}", notesHandler.Update)
+			r.Delete("/api/notes/{id}", notesHandler.Delete)
+			r.Post("/api/notes/{id}/unlock", notesHandler.Unlock)
+
+			r.Get("/api/notes/{id}/attachments", attachmentsHandler.List)
+			r.Delete("/api/attachments/{id}", attachmentsHandler.Delete)
+
+			r.Get("/api/tags", tagsHandler.List)
+			r.Post("/api/tags", tagsHandler.Create)
+			r.Put("/api/tags/{id}", tagsHandler.Update)
+			r.Delete("/api/tags/{id}", tagsHandler.Delete)
+
+			r.Get("/api/admin/users", adminHandler.ListUsers)
+			r.Post("/api/admin/users", adminHandler.CreateUser)
+			r.Put("/api/admin/users/{id}", adminHandler.UpdateUser)
+			r.Delete("/api/admin/users/{id}", adminHandler.DeleteUser)
+
+			r.Get("/api/admin/settings", adminHandler.GetSettings)
+			r.Put("/api/admin/settings/self-registration", adminHandler.UpdateSelfRegistration)
+		})
 	})
 
 	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {

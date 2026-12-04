@@ -12,6 +12,7 @@ import (
 )
 
 type Config struct {
+	MaxUploadBytes int64
 	// VaultPepper is mixed into every vault key. It must never be stored in
 	// the database. Losing it makes every secret note unrecoverable.
 	VaultPepper              string
@@ -47,6 +48,7 @@ func Load() (*Config, error) {
 		CookieSecure:             getEnvBool("COOKIE_SECURE", true),
 		SetupToken:               os.Getenv("SETUP_TOKEN"),
 		VaultPepper:              os.Getenv("VAULT_PEPPER"),
+		MaxUploadBytes:           int64(getEnvInt("MAX_UPLOAD_MB", 50)) << 20,
 	}
 	if len(cfg.JWTSecret) < minSecretLen {
 		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")

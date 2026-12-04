@@ -5,9 +5,12 @@ import (
 	"errors"
 	"io"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jmoiron/sqlx"
@@ -17,111 +20,161 @@ import (
 	"migajas/backend/utils"
 )
 
-const maxUploadSize = 50 << 20 // 50 MB
-
 type AttachmentsHandler struct {
 	db             *sqlx.DB
 	attachmentsDir string
+	maxUpload      int64
 }
 
-func NewAttachmentsHandler(db *sqlx.DB, attachmentsDir string) *AttachmentsHandler {
-	if err := os.MkdirAll(attachmentsDir, 0o755); err != nil {
+func NewAttachmentsHandler(db *sqlx.DB, attachmentsDir string, maxUpload int64) *AttachmentsHandler {
+	if err := os.MkdirAll(attachmentsDir, 0o750); err != nil {
 		panic("attachments: cannot create storage directory: " + err.Error())
 	}
-	return &AttachmentsHandler{db: db, attachmentsDir: attachmentsDir}
+	return &AttachmentsHandler{db: db, attachmentsDir: attachmentsDir, maxUpload: maxUpload}
 }
 
 // ── Upload ────────────────────────────────────────────────────────────────────
 
-// POST /api/notes/{id}/attachments
+// POST /api/notes/{id}/attachments — streams the file to disk; never buffers it in memory.
 func (h *AttachmentsHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	noteID := chi.URLParam(r, "id")
-
-	// Verify note ownership
-	var ownerID string
-	if err := h.db.QueryRow(`SELECT user_id FROM notes WHERE id=?`, noteID).Scan(&ownerID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			jsonError(w, http.StatusNotFound, "note not found")
-		} else {
-			jsonError(w, http.StatusInternalServerError, "database error")
-		}
-		return
-	}
-	if ownerID != userID {
-		jsonError(w, http.StatusForbidden, "forbidden")
+	if !h.ownsNote(w, userID, noteID) {
 		return
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize+1024)
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		jsonError(w, http.StatusBadRequest, "file too large or invalid form")
+	r.Body = http.MaxBytesReader(w, r.Body, h.maxUpload+1<<20) // +1 MiB multipart overhead
+	mr, err := r.MultipartReader()
+	if err != nil {
+		jsonError(w, http.StatusBadRequest, "expected multipart/form-data")
 		return
 	}
-
-	file, header, err := r.FormFile("file")
+	part, err := nextFilePart(mr)
 	if err != nil {
 		jsonError(w, http.StatusBadRequest, "missing file field")
 		return
 	}
-	defer file.Close()
+	defer part.Close()
 
-	// Generate IDs
+	filename := sanitizeFilename(part.FileName())
+	mimeType := detectMimeType(part.Header.Get("Content-Type"), filename)
+
 	attID, err := utils.RandomID(16)
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to generate id")
 		return
 	}
-	storedID, err := utils.RandomID(32)
+	storedName, err := utils.RandomID(32) // no client-controlled extension on disk
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to generate storage name")
 		return
 	}
 
-	// Detect mime type (trust the browser header, fallback to extension sniff)
-	mimeType := header.Header.Get("Content-Type")
-	if mimeType == "" || mimeType == "application/octet-stream" {
-		if ext := filepath.Ext(header.Filename); ext != "" {
-			if t := mime.TypeByExtension(ext); t != "" {
-				mimeType = t
-			}
-		}
-	}
-	if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
-
-	// Write to disk
-	storedName := storedID + filepath.Ext(header.Filename)
-	dstPath := filepath.Join(h.attachmentsDir, storedName)
-	dst, err := os.Create(dstPath)
+	tmp, err := os.CreateTemp(h.attachmentsDir, ".upload-*")
 	if err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to store file")
 		return
 	}
-	written, err := io.Copy(dst, file)
-	dst.Close()
-	if err != nil {
-		os.Remove(dstPath)
-		jsonError(w, http.StatusInternalServerError, "failed to write file")
+	tmpPath := tmp.Name()
+	written, copyErr := io.Copy(tmp, io.LimitReader(part, h.maxUpload+1))
+	closeErr := tmp.Close()
+	if copyErr != nil || closeErr != nil || written > h.maxUpload {
+		os.Remove(tmpPath)
+		var mbe *http.MaxBytesError
+		switch {
+		case written > h.maxUpload, errors.As(copyErr, &mbe):
+			jsonError(w, http.StatusRequestEntityTooLarge, "file too large")
+		case copyErr != nil:
+			jsonError(w, http.StatusBadRequest, "upload interrupted")
+		default:
+			jsonError(w, http.StatusInternalServerError, "failed to write file")
+		}
 		return
 	}
 
-	// Insert DB row
-	_, err = h.db.Exec(
+	dstPath := filepath.Join(h.attachmentsDir, storedName)
+	if err := os.Rename(tmpPath, dstPath); err != nil {
+		os.Remove(tmpPath)
+		jsonError(w, http.StatusInternalServerError, "failed to store file")
+		return
+	}
+
+	if _, err := h.db.Exec(
 		`INSERT INTO attachments (id, note_id, user_id, stored_name, original_name, mime_type, size)
 		 VALUES (?,?,?,?,?,?,?)`,
-		attID, noteID, userID, storedName, header.Filename, mimeType, written,
-	)
-	if err != nil {
+		attID, noteID, userID, storedName, filename, mimeType, written,
+	); err != nil {
 		os.Remove(dstPath)
 		jsonError(w, http.StatusInternalServerError, "failed to save attachment record")
 		return
 	}
 
 	var att models.Attachment
-	h.db.Get(&att, `SELECT * FROM attachments WHERE id=?`, attID)
+	if err := h.db.Get(&att, `SELECT * FROM attachments WHERE id=?`, attID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to fetch attachment")
+		return
+	}
 	jsonResponse(w, http.StatusCreated, att.ToResponse())
+}
+
+// ownsNote writes 404 (also for other users' notes, so existence is not
+// leaked) or 500, and returns false, unless userID owns noteID.
+func (h *AttachmentsHandler) ownsNote(w http.ResponseWriter, userID, noteID string) bool {
+	var one int
+	err := h.db.Get(&one, `SELECT 1 FROM notes WHERE id=? AND user_id=?`, noteID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		jsonError(w, http.StatusNotFound, "note not found")
+		return false
+	}
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "database error")
+		return false
+	}
+	return true
+}
+
+func nextFilePart(mr *multipart.Reader) (*multipart.Part, error) {
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			return nil, err
+		}
+		if p.FormName() == "file" && p.FileName() != "" {
+			return p, nil
+		}
+		p.Close()
+	}
+}
+
+// sanitizeFilename keeps only the base name, drops control characters and
+// caps the length. The result is display/download metadata only, never a path.
+func sanitizeFilename(name string) string {
+	name = filepath.Base(strings.ReplaceAll(name, "\\", "/"))
+	name = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, name)
+	if name == "" || name == "." || name == "/" {
+		return "file"
+	}
+	if utf8.RuneCountInString(name) > 255 {
+		name = string([]rune(name)[:255])
+	}
+	return name
+}
+
+func detectMimeType(declared, filename string) string {
+	if declared != "" && declared != "application/octet-stream" {
+		if _, _, err := mime.ParseMediaType(declared); err == nil {
+			return declared
+		}
+	}
+	if t := mime.TypeByExtension(filepath.Ext(filename)); t != "" {
+		return t
+	}
+	return "application/octet-stream"
 }
 
 // ── List ──────────────────────────────────────────────────────────────────────
@@ -131,18 +184,7 @@ func (h *AttachmentsHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	noteID := chi.URLParam(r, "id")
 
-	// Verify note ownership
-	var ownerID string
-	if err := h.db.QueryRow(`SELECT user_id FROM notes WHERE id=?`, noteID).Scan(&ownerID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			jsonError(w, http.StatusNotFound, "note not found")
-		} else {
-			jsonError(w, http.StatusInternalServerError, "database error")
-		}
-		return
-	}
-	if ownerID != userID {
-		jsonError(w, http.StatusForbidden, "forbidden")
+	if !h.ownsNote(w, userID, noteID) {
 		return
 	}
 
