@@ -12,6 +12,7 @@ import (
 )
 
 type Config struct {
+	CookieSecure             bool
 	TrustedProxies           []*net.IPNet
 	Port                     string
 	DatabasePath             string
@@ -39,6 +40,7 @@ func Load() (*Config, error) {
 		AdditionalAllowedOrigins: getEnv("ADDITIONAL_ALLOWED_ORIGINS", ""),
 		AuthRateLimitPerMin:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
 		APIRateLimitPerMin:       getEnvInt("API_RATE_LIMIT_PER_MIN", 200),
+		CookieSecure:             getEnvBool("COOKIE_SECURE", true),
 	}
 	if len(cfg.JWTSecret) < minSecretLen {
 		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")
@@ -128,4 +130,13 @@ func parseCIDRs(s string) ([]*net.IPNet, error) {
 		out = append(out, n)
 	}
 	return out, nil
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
+	}
+	return fallback
 }

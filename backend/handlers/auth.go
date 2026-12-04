@@ -237,14 +237,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		tokenHash := hashToken(cookie.Value)
 		h.db.Exec(`DELETE FROM refresh_tokens WHERE token_hash=?`, tokenHash)
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    "",
-		MaxAge:   -1,
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-	})
+	h.clearRefreshCookie(w)
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "logged out"})
 }
 
@@ -520,14 +513,7 @@ func (h *AuthHandler) issueRefreshTokenRaw(w http.ResponseWriter, userID string)
 	if err != nil {
 		return "", err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    raw,
-		Expires:  expiresAt,
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-	})
+	h.setRefreshCookie(w, raw, expiresAt)
 	return raw, nil
 }
 
@@ -538,4 +524,37 @@ func hashToken(raw string) string {
 
 func isUniqueConstraintError(err error) bool {
 	return strings.Contains(err.Error(), "UNIQUE constraint failed")
+}
+
+const (
+	refreshCookieName = "refresh_token"
+	refreshCookiePath = "/api/auth" // only sent to refresh/logout, never to note endpoints
+)
+
+func (h *AuthHandler) setRefreshCookie(w http.ResponseWriter, value string, expires time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     refreshCookieName,
+		Value:    value,
+		Path:     refreshCookiePath,
+		Expires:  expires,
+		HttpOnly: true,
+		Secure:   h.cfg.CookieSecure,
+		SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// clearRefreshCookie expires the cookie on the current path and on "/", the
+// path used before this change, so old browsers drop the legacy cookie too.
+func (h *AuthHandler) clearRefreshCookie(w http.ResponseWriter) {
+	for _, p := range []string{refreshCookiePath, "/"} {
+		http.SetCookie(w, &http.Cookie{
+			Name:     refreshCookieName,
+			Value:    "",
+			Path:     p,
+			MaxAge:   -1,
+			HttpOnly: true,
+			Secure:   h.cfg.CookieSecure,
+			SameSite: http.SameSiteStrictMode,
+		})
+	}
 }

@@ -44,6 +44,7 @@ func New(t *testing.T, mutators ...func(*config.Config)) *Env {
 		FrontendURL:         "http://localhost:5173",
 		AuthRateLimitPerMin: 1000,
 		APIRateLimitPerMin:  10000,
+		CookieSecure:        true,
 	}
 	for _, m := range mutators {
 		m(cfg)
