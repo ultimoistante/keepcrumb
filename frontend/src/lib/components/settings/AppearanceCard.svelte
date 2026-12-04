@@ -19,7 +19,7 @@
 <Card.Root>
     <Card.Header>
         <Card.Title role="heading" aria-level={2} class="text-lg font-semibold">Appearance</Card.Title>
-        <Card.Description>Saved in this browser.</Card.Description>
+        <Card.Description>Saved on this device.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-5">
         <div class="grid gap-2">

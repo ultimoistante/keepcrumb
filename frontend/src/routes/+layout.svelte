@@ -58,7 +58,7 @@
     });
 </script>
 
-<Toaster theme={$resolvedTheme} position="bottom-right" toastOptions={{ classes: { toast: "!bg-popover !text-popover-foreground !border-border" } }} />
+<Toaster theme={$resolvedTheme} position="bottom-right" mobileOffset={{ bottom: "calc(8.5rem + var(--safe-bottom))" }} toastOptions={{ classes: { toast: "!bg-popover !text-popover-foreground !border-border" } }} />
 
 <div data-ui-theme={$theme} data-ui-palette={$palette} class="min-h-screen bg-background text-foreground transition-colors duration-200">
     {#if onServerRoute && platform.server && $connection !== "checking"}

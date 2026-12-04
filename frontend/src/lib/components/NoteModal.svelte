@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { cn } from "$lib/utils";
+    import { fullscreenOnNarrow } from "./app/fullscreen";
     import { untrack } from "svelte";
     import { sanitizeHtml } from "$lib/sanitize";
     import Lock from "@lucide/svelte/icons/lock";
@@ -214,7 +216,7 @@
 </script>
 
 <Dialog.Root {open} onOpenChange={(next) => !next && close()}>
-    <Dialog.Content class="flex max-h-[94vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl" interactOutsideBehavior={editMode ? "ignore" : "close"}>
+    <Dialog.Content class={cn("flex max-h-[94vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl", fullscreenOnNarrow)} interactOutsideBehavior={editMode ? "ignore" : "close"}>
         <div class="flex items-center gap-2 border-b py-3 pl-4 pr-12">
             {#if editMode}
                 <Dialog.Title class="sr-only">{note ? "Edit note" : "New note"}</Dialog.Title>

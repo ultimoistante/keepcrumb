@@ -11,6 +11,7 @@
     import { notesStore } from "$lib/stores/notes";
     import { tagsStore } from "$lib/stores/tags";
     import { newNoteRequested, searchQuery } from "$lib/stores/view";
+    import BottomBar from "./BottomBar.svelte";
     import DeleteTagDialog from "./DeleteTagDialog.svelte";
     import Sidebar from "./Sidebar.svelte";
     import TagDialog from "./TagDialog.svelte";
@@ -77,13 +78,13 @@
     </aside>
 
     <Sheet.Root bind:open={drawerOpen}>
-        <Sheet.Content side="left" class="w-72 max-w-[85vw] gap-0 bg-sidebar p-0 data-[side=left]:w-72">
+        <Sheet.Content side="left" class="w-72 max-w-[85vw] gap-0 bg-sidebar p-0 pt-(--safe-top) pb-(--safe-bottom) data-[side=left]:w-72">
             <Sheet.Title class="sr-only">Navigation</Sheet.Title>
             <Sidebar onnavigate={() => (drawerOpen = false)} oneditTag={editTag} ondeleteTag={deleteTag} />
         </Sheet.Content>
     </Sheet.Root>
 
-    <header class="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur md:px-5">
+    <header class="sticky top-0 z-20 flex h-[calc(3.5rem+var(--safe-top))] items-center gap-2 border-b bg-background/95 px-3 pt-(--safe-top) backdrop-blur md:px-5">
         <Button variant="ghost" size="icon" class="h-9 w-9 shrink-0 md:hidden" aria-label="Open navigation" onclick={() => (drawerOpen = true)}>
             <Menu class="h-5 w-5" />
         </Button>
@@ -100,15 +101,22 @@
         {/if}
 
         <ThemeToggle />
-        <Button class="h-9 shrink-0 px-3" aria-label="New note" onclick={newNote}>
-            <Plus class="h-4 w-4 sm:mr-1.5" />
-            <span class="hidden sm:inline">New note</span>
+        <Button class="hidden h-9 shrink-0 px-3 md:inline-flex" aria-label="New note" onclick={newNote}>
+            <Plus class="h-4 w-4" />New note
         </Button>
     </header>
 
-    <main class="p-3 md:p-5">
+    <!-- Room below for the bottom bar and the floating button. -->
+    <main class="p-3 pb-[calc(8.5rem+var(--safe-bottom))] md:p-5">
         {@render children?.({ loading, error })}
     </main>
+
+    {#if !title}
+        <Button size="icon" class="fixed right-4 bottom-[calc(4.5rem+var(--safe-bottom))] z-30 size-14 rounded-full shadow-lg md:hidden" aria-label="New note" onclick={newNote}>
+            <Plus class="size-6" />
+        </Button>
+    {/if}
+    <BottomBar />
 </div>
 
 <TagDialog tag={editingTag} onclose={() => (editingTag = null)} />
