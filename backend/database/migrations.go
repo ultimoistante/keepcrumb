@@ -23,12 +23,25 @@ DROP INDEX IF EXISTS idx_note_tags_note;  -- prefix of the (note_id, tag_id) pri
 DROP INDEX IF EXISTS idx_tags_user;       -- prefix of idx_tags_user_name (user_id, name)
 `
 
+// v4 drops the vault PIN and the v1 vault format. Secret notes that only those
+// could open stay in the table, unreadable. Users left without a vault also
+// lose their lockout, so they can create a new one cleanly.
+const schemaV4 = `
+UPDATE users SET vault_failed_attempts=0, vault_locked_until=NULL WHERE vault_pass_dek IS NULL;
+ALTER TABLE users DROP COLUMN vault_pin_salt;
+ALTER TABLE users DROP COLUMN vault_pin_dek;
+ALTER TABLE users DROP COLUMN vault_pin_hash;
+ALTER TABLE users DROP COLUMN vault_pass_hash;
+ALTER TABLE users DROP COLUMN vault_salt;
+`
+
 // migrations[i] brings the schema from version i to i+1. Append only:
 // never edit or reorder an entry that has been released.
 var migrations = []string{
 	schemaV1, // v1: initial schema (idempotent, so legacy DBs at version 0 upgrade cleanly)
 	schemaV2, // v2: vault envelope encryption
 	schemaV3, // v3: list index, drop redundant indexes
+	schemaV4, // v4: password-only vault
 }
 
 func migrate(db *sqlx.DB) error {
