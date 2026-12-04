@@ -190,10 +190,15 @@
         if (hasSelection) {
             editor?.chain().focus().setLink({ href, title: note.title }).run();
         } else {
+            // Insert a ProseMirror node, not an HTML string: the title is plain text.
             editor
                 ?.chain()
                 .focus()
-                .insertContent(`<a href="${href}">${note.title || "(Untitled)"}</a>`)
+                .insertContent({
+                    type: "text",
+                    text: note.title || "(Untitled)",
+                    marks: [{ type: "link", attrs: { href } }],
+                })
                 .run();
         }
         showNoteRefPicker = false;
