@@ -32,7 +32,7 @@
             // The decrypted content is only available inside the modal that opens next.
             dispatch("unlocked", unlocked);
         } catch (e: unknown) {
-            error = e instanceof Error ? e.message : "Invalid credential";
+            error = e instanceof Error ? e.message : "Invalid vault password";
         } finally {
             loading = false;
         }
@@ -44,10 +44,10 @@
         <Dialog.Header class="items-center text-center sm:text-center">
             <span class="grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary"><Lock class="h-6 w-6" /></span>
             <Dialog.Title>Unlock secret note</Dialog.Title>
-            <Dialog.Description class="break-words">Enter your vault PIN or vault password to decrypt “{note?.title || "Untitled"}”.</Dialog.Description>
+            <Dialog.Description class="break-words">Enter your vault password to decrypt “{note?.title || "Untitled"}”.</Dialog.Description>
         </Dialog.Header>
         <form class="grid gap-3" on:submit|preventDefault={unlock}>
-            <Input type="password" placeholder="Vault PIN or password" aria-label="Vault PIN or password" bind:value={credential} autocomplete="off" />
+            <Input type="password" placeholder="Vault password" aria-label="Vault password" bind:value={credential} autocomplete="off" />
             {#if error}<FormMessage>{error}</FormMessage>{/if}
             <div class="grid grid-cols-2 gap-2">
                 <Button type="button" variant="outline" on:click={() => dispatch("close")}>Cancel</Button>

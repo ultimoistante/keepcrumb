@@ -94,7 +94,7 @@
                 const payload: Record<string, unknown> = { title, body, color, tags: noteTags.map((t) => t.id) };
                 if (secretStateChanged) {
                     if (!credential) {
-                        error = "Enter your vault credential to change the secret state.";
+                        error = "Enter your vault password to change the secret state.";
                         saving = false;
                         return;
                     }
@@ -110,7 +110,7 @@
                 // the user clicked Save). Update it with the final title, body, tags
                 // and colour instead of creating a duplicate.
                 if (isSecret && !credential) {
-                    error = "Please enter your vault credential to create a secret note.";
+                    error = "Please enter your vault password to create a secret note.";
                     return;
                 }
                 const payload: Record<string, unknown> = {
@@ -128,7 +128,7 @@
             } else {
                 // Create new note
                 if (isSecret && !credential) {
-                    error = "Please enter your vault credential to create a secret note.";
+                    error = "Please enter your vault password to create a secret note.";
                     return;
                 }
                 const created = await notesStore.create({
@@ -242,7 +242,7 @@
                     <FormMessage tone="warning">
                         <span class="flex items-start gap-2">
                             <TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" />
-                            <span>To create secret notes, first set your PIN or vault password in <strong>Settings</strong>.</span>
+                            <span>To create secret notes, first set a vault password in <strong>Settings</strong>.</span>
                         </span>
                     </FormMessage>
                 {:else}
@@ -258,12 +258,12 @@
                             <div class="grid gap-2">
                                 <Label for="cred-input" class="leading-snug">
                                     {#if secretStateChanged}
-                                        {isSecret ? "Enter vault credential to encrypt this note" : "Enter vault credential to decrypt and un-secret this note"}
+                                        {isSecret ? "Enter your vault password to encrypt this note" : "Enter your vault password to decrypt and un-secret this note"}
                                     {:else}
-                                        Vault credential (required to save changes to a secret note)
+                                        Vault password (required to save changes to a secret note)
                                     {/if}
                                 </Label>
-                                <Input id="cred-input" type="password" placeholder="Vault PIN or password" bind:value={credential} autocomplete="off" />
+                                <Input id="cred-input" type="password" placeholder="Vault password" bind:value={credential} autocomplete="off" />
                                 {#if secretStateChanged && isSecret}
                                     <p class="text-xs text-muted-foreground">The note body will be encrypted on the server with your vault key. Attachments are not encrypted.</p>
                                 {/if}

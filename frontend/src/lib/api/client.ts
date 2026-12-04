@@ -5,9 +5,6 @@ export interface User {
     username: string;
     email: string;
     has_vault: boolean;
-    vault_has_pin: boolean;
-    vault_has_password: boolean;
-    vault_needs_migration: boolean;
     is_admin: boolean;
     created_at: string;
 }
@@ -130,15 +127,10 @@ export const auth = {
 
     me: () => request<User>('GET', '/auth/me'),
 
-    setupVault: (type: 'pin' | 'password', credential: string) =>
-        request<{ message: string }>('POST', '/auth/vault', { type, credential }),
+    setupVault: (password: string) => request<{ message: string }>('POST', '/auth/vault', { password }),
 
-    /** Adds or replaces the PIN or the password, authorised by any current credential. */
-    setVaultCredential: (type: 'pin' | 'password', old_credential: string, new_credential: string) =>
-        request<{ message: string }>('PATCH', '/auth/vault', { type, old_credential, new_credential }),
-
-    migrateVault: (pin: string, password: string, force: boolean) =>
-        request<{ message: string; unreadable_notes: number }>('POST', '/auth/vault/migrate', { pin, password, force }),
+    changeVaultPassword: (old_password: string, new_password: string) =>
+        request<{ message: string }>('PATCH', '/auth/vault', { old_password, new_password }),
 };
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
