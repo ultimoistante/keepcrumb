@@ -106,6 +106,8 @@ func TestMigrationV4KeepsPasswordVaultsAndNotes(t *testing.T) {
 		`INSERT INTO users (id, username, email, password_hash, vault_pin_salt, vault_pin_dek, vault_failed_attempts, vault_locked_until)
 		 VALUES ('pin','pin','pin@x','h','is','id',7,'2099-01-01T00:00:00Z')`,
 		`INSERT INTO notes (id, user_id, title, body, body_nonce, is_secret, enc_version) VALUES ('n','pin','t','AAAA','AAAA',1,2)`,
+		`INSERT INTO notes (id, user_id, title, body, body_nonce, is_secret, enc_version) VALUES ('kept','both','t','AAAA','AAAA',1,2)`,
+		`INSERT INTO notes (id, user_id, title, body, enc_version) VALUES ('plain','pin','t','text',2)`,
 	} {
 		if _, err := raw.Exec(q); err != nil {
 			t.Fatalf("%s: %v", q, err)
@@ -139,5 +141,12 @@ func TestMigrationV4KeepsPasswordVaultsAndNotes(t *testing.T) {
 	db.Get(&notes, `SELECT COUNT(*) FROM notes WHERE id='n' AND body='AAAA'`)
 	if notes != 1 {
 		t.Fatal("secret note was removed or altered")
+	}
+	// Marked as orphaned, so opening it later explains why instead of failing.
+	for id, want := range map[string]int{"n": 1, "kept": 2, "plain": 2} {
+		var v int
+		if err := db.Get(&v, `SELECT enc_version FROM notes WHERE id=?`, id); err != nil || v != want {
+			t.Errorf("note %s: enc_version=%d err=%v, want %d", id, v, err, want)
+		}
 	}
 }

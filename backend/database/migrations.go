@@ -24,9 +24,11 @@ DROP INDEX IF EXISTS idx_tags_user;       -- prefix of idx_tags_user_name (user_
 `
 
 // v4 drops the vault PIN and the v1 vault format. Secret notes that only those
-// could open stay in the table, unreadable. Users left without a vault also
-// lose their lockout, so they can create a new one cleanly.
+// could open stay in the table, unreadable, and are marked enc_version=1 so that
+// opening one reports why. Users left without a vault also lose their lockout,
+// so they can create a new one cleanly.
 const schemaV4 = `
+UPDATE notes SET enc_version=1 WHERE is_secret=1 AND user_id IN (SELECT id FROM users WHERE vault_pass_dek IS NULL);
 UPDATE users SET vault_failed_attempts=0, vault_locked_until=NULL WHERE vault_pass_dek IS NULL;
 ALTER TABLE users DROP COLUMN vault_pin_salt;
 ALTER TABLE users DROP COLUMN vault_pin_dek;
