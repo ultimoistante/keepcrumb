@@ -6,10 +6,12 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
 	"migajas/backend/config"
@@ -82,20 +84,44 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusCreated, map[string]string{"message": "account created"})
 }
 
-func validateRegister(req registerRequest) error {
-	if len(req.Username) < 3 || len(req.Username) > 32 {
+func validateUsername(u string) error {
+	if n := utf8.RuneCountInString(u); n < 3 || n > 32 {
 		return errors.New("username must be 3-32 characters")
 	}
-	for _, c := range req.Username {
+	for _, c := range u {
 		if !unicode.IsLetter(c) && !unicode.IsDigit(c) && c != '_' && c != '-' {
 			return errors.New("username may only contain letters, digits, _ or -")
 		}
 	}
-	if !strings.Contains(req.Email, "@") {
+	return nil
+}
+
+func validateEmail(e string) error {
+	addr, err := mail.ParseAddress(e)
+	if err != nil || addr.Address != e {
 		return errors.New("invalid email address")
 	}
-	if len(req.Password) < 8 {
+	return nil
+}
+
+func validateRegister(req registerRequest) error {
+	if err := validateUsername(req.Username); err != nil {
+		return err
+	}
+	if err := validateEmail(req.Email); err != nil {
+		return err
+	}
+	return validatePassword(req.Password)
+}
+
+// validatePassword enforces the login password rules. The upper bound is
+// bcrypt's input limit: longer passwords cannot be hashed.
+func validatePassword(p string) error {
+	if len(p) < 8 {
 		return errors.New("password must be at least 8 characters")
+	}
+	if len(p) > 72 {
+		return errors.New("password must be at most 72 bytes")
 	}
 	return nil
 }

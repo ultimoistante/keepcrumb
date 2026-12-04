@@ -129,3 +129,50 @@ func TestSetupRequiresToken(t *testing.T) {
 	env.ExpectStatus(env.Do("POST", "/api/setup", body(env.Cfg.SetupToken)), http.StatusCreated)
 	env.ExpectStatus(env.Do("POST", "/api/setup", body(env.Cfg.SetupToken)), http.StatusConflict)
 }
+
+func TestCannotDemoteLastAdmin(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+
+	resp := env.Do("PUT", "/api/admin/users/"+admin.UserID,
+		map[string]any{"is_admin": false}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusConflict)
+
+	resp = env.Do("POST", "/api/admin/users", map[string]any{
+		"username": "admin2", "email": "admin2@example.com", "password": testenv.DefaultPassword, "is_admin": true,
+	}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusCreated)
+
+	resp = env.Do("PUT", "/api/admin/users/"+admin.UserID,
+		map[string]any{"is_admin": false}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusOK)
+}
+
+func TestAdminUpdateValidatesUsernameAndEmail(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+	bob := env.CreateUser(admin, "bob")
+
+	resp := env.Do("PUT", "/api/admin/users/"+bob.UserID,
+		map[string]any{"username": "bad name!"}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusUnprocessableEntity)
+
+	resp = env.Do("PUT", "/api/admin/users/"+bob.UserID,
+		map[string]any{"email": "a@b@c"}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusUnprocessableEntity)
+}
+
+func TestOverlongPasswordRejected(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+	long := strings.Repeat("p", 73) // bcrypt only accepts 72 bytes
+
+	resp := env.Do("POST", "/api/admin/users", map[string]any{
+		"username": "bob", "email": "bob@example.com", "password": long,
+	}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusUnprocessableEntity)
+
+	resp = env.Do("PUT", "/api/admin/users/"+admin.UserID,
+		map[string]any{"password": long}, testenv.WithToken(admin.AccessToken))
+	env.ExpectStatus(resp, http.StatusUnprocessableEntity)
+}

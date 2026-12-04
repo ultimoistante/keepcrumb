@@ -237,6 +237,7 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | `REFRESH_TOKEN_TTL_DAYS`   | `7`                            | Refresh token lifetime                    |
 | `FRONTEND_URL`             | `http://localhost:5173`        | CORS allowed origin (web frontend)        |
 | `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (e.g. `http://localhost,capacitor://localhost` for the mobile client) |
+| `SETUP_TOKEN`              | *(generated)*                  | Token required to create the first admin. If unset, a one-time token is printed in the server log at first start |
 | `TRUSTED_PROXIES`          | *(empty)*                      | CIDRs/IPs of reverse proxies whose `X-Forwarded-For` is trusted, e.g. `127.0.0.1/32,::1/128` |
 | `COOKIE_SECURE`            | `true`                         | `Secure` flag on the refresh cookie and HSTS. Set `false` only for plain-HTTP development |
 | `AUTH_RATE_LIMIT_PER_MIN`  | `20`                           | Requests/minute per IP on public auth endpoints |

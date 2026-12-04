@@ -149,20 +149,21 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	if req.Username != nil {
 		u := strings.TrimSpace(*req.Username)
-		if len(u) < 3 || len(u) > 32 {
-			jsonError(w, http.StatusUnprocessableEntity, "username must be 3-32 characters")
+		if err := validateUsername(u); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 		target.Username = u
 	}
 	if req.Email != nil {
 		e := strings.ToLower(strings.TrimSpace(*req.Email))
-		if !strings.Contains(e, "@") {
-			jsonError(w, http.StatusUnprocessableEntity, "invalid email address")
+		if err := validateEmail(e); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 		target.Email = e
 	}
+	wasAdmin := target.IsAdmin
 	if req.IsAdmin != nil {
 		target.IsAdmin = *req.IsAdmin
 	}
@@ -170,8 +171,8 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	passwordChanged := req.Password != nil && *req.Password != ""
 	newHash := target.PasswordHash
 	if passwordChanged {
-		if len(*req.Password) < 8 {
-			jsonError(w, http.StatusUnprocessableEntity, "password must be at least 8 characters")
+		if err := validatePassword(*req.Password); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
 			return
 		}
 		hash, err := utils.HashPassword(*req.Password)
@@ -188,6 +189,17 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback() //nolint:errcheck
+
+	// Checked inside the transaction so two concurrent demotions cannot both pass.
+	if wasAdmin && !target.IsAdmin {
+		if ok, err := hasOtherAdmin(tx, targetID); err != nil {
+			jsonError(w, http.StatusInternalServerError, "database error")
+			return
+		} else if !ok {
+			jsonError(w, http.StatusConflict, "cannot remove admin rights from the last admin")
+			return
+		}
+	}
 
 	_, err = tx.Exec(
 		`UPDATE users SET username=?, email=?, password_hash=?, is_admin=?,
@@ -286,9 +298,34 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if _, err := h.db.Exec(`DELETE FROM users WHERE id=?`, targetID); err != nil {
+	tx, err := h.db.Beginx()
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	if ok, err := hasOtherAdmin(tx, targetID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "database error")
+		return
+	} else if !ok {
+		jsonError(w, http.StatusConflict, "cannot delete the last admin")
+		return
+	}
+	if _, err := tx.Exec(`DELETE FROM users WHERE id=?`, targetID); err != nil {
+		jsonError(w, http.StatusInternalServerError, "failed to delete user")
+		return
+	}
+	if err := tx.Commit(); err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to delete user")
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "user deleted"})
+}
+
+// hasOtherAdmin reports whether an admin other than userID exists.
+func hasOtherAdmin(q sqlx.Queryer, userID string) (bool, error) {
+	var n int
+	err := sqlx.Get(q, &n, `SELECT COUNT(*) FROM users WHERE is_admin=1 AND id<>?`, userID)
+	return n > 0, err
 }
