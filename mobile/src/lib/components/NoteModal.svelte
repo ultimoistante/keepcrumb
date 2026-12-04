@@ -153,7 +153,7 @@
                 };
                 if (secretStateChanged) {
                     if (!credential) {
-                        error = "Enter your vault credential to change the secret state.";
+                        error = "Enter your vault password to change the secret state.";
                         saving = false;
                         return;
                     }
@@ -166,7 +166,7 @@
                 dispatch("close");
             } else if (currentNoteId) {
                 if (isSecret && !credential) {
-                    error = "Please enter your vault credential to create a secret note.";
+                    error = "Please enter your vault password to create a secret note.";
                     saving = false;
                     return;
                 }
@@ -184,7 +184,7 @@
                 dispatch("close");
             } else {
                 if (isSecret && !credential) {
-                    error = "Please enter your vault credential to create a secret note.";
+                    error = "Please enter your vault password to create a secret note.";
                     saving = false;
                     return;
                 }
@@ -412,7 +412,7 @@
                                 <span class="toggle-track" class:on={isSecret} />
                             </label>
                             {#if isSecret || note?.is_secret}
-                                <input type="password" class="cred-input" placeholder="Vault PIN or password{secretStateChanged ? ' (required to change)' : ''}" bind:value={credential} />
+                                <input type="password" class="cred-input" placeholder="Vault password{secretStateChanged ? ' (required to change)' : ''}" bind:value={credential} />
                                 {#if secretStateChanged && isSecret}
                                     <p class="cred-hint">The note body will be encrypted on the server with your vault key. Attachments are not encrypted.</p>
                                 {/if}

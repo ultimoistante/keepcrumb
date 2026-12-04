@@ -11,20 +11,10 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-type CredType string
-
-const (
-	PIN      CredType = "pin"
-	Password CredType = "password"
-)
-
 var (
 	ErrNotConfigured     = errors.New("vault not configured")
 	ErrAlreadyConfigured = errors.New("vault already configured")
-	ErrNeedsMigration    = errors.New("vault needs migration")
-	ErrNotLegacy         = errors.New("vault does not need migration")
-	ErrInvalidCredential = errors.New("invalid vault credential")
-	ErrUndecryptable     = errors.New("some secret notes cannot be decrypted with the supplied credentials")
+	ErrInvalidCredential = errors.New("invalid vault password")
 )
 
 // LockedError is returned while the vault is locked after repeated failures.
@@ -39,24 +29,12 @@ const (
 	maxLock      = 24 * time.Hour // cap of the exponential lock
 )
 
-// ValidateCredential enforces the format of a credential of type t.
-func ValidateCredential(t CredType, c string) error {
-	switch t {
-	case PIN:
-		if len(c) < 4 || len(c) > 8 {
-			return errors.New("PIN must be 4-8 digits")
-		}
-		for _, r := range c {
-			if r < '0' || r > '9' {
-				return errors.New("PIN must be numeric")
-			}
-		}
-	case Password:
-		if len(c) < 6 {
-			return errors.New("vault password must be at least 6 characters")
-		}
-	default:
-		return errors.New("type must be 'pin' or 'password'")
+const minPasswordLen = 6
+
+// ValidatePassword enforces the format of a new vault password.
+func ValidatePassword(p string) error {
+	if len(p) < minPasswordLen {
+		return fmt.Errorf("vault password must be at least %d characters", minPasswordLen)
 	}
 	return nil
 }
@@ -90,19 +68,13 @@ func (s *Service) lockUser(userID string) (unlock func()) {
 }
 
 type state struct {
-	PinSalt        *string `db:"vault_pin_salt"`
-	PinDEK         *string `db:"vault_pin_dek"`
-	PassSalt       *string `db:"vault_pass_salt"`
-	PassDEK        *string `db:"vault_pass_dek"`
-	LegacySalt     *string `db:"vault_salt"`
-	LegacyPinHash  *string `db:"vault_pin_hash"`
-	LegacyPassHash *string `db:"vault_pass_hash"`
+	Salt           *string `db:"vault_pass_salt"`
+	DEK            *string `db:"vault_pass_dek"`
 	FailedAttempts int     `db:"vault_failed_attempts"`
 	LockedUntil    *string `db:"vault_locked_until"`
 }
 
-func (st state) configured() bool { return st.PinDEK != nil || st.PassDEK != nil }
-func (st state) legacy() bool     { return !st.configured() && st.LegacySalt != nil }
+func (st state) configured() bool { return st.Salt != nil && st.DEK != nil }
 
 func (st state) lockedUntil(now time.Time) (time.Time, bool) {
 	if st.LockedUntil == nil {
@@ -118,20 +90,9 @@ func (st state) lockedUntil(now time.Time) (time.Time, bool) {
 func (s *Service) load(userID string) (state, error) {
 	var st state
 	err := s.db.Get(&st, `
-		SELECT vault_pin_salt, vault_pin_dek, vault_pass_salt, vault_pass_dek,
-		       vault_salt, vault_pin_hash, vault_pass_hash,
-		       vault_failed_attempts, vault_locked_until
+		SELECT vault_pass_salt, vault_pass_dek, vault_failed_attempts, vault_locked_until
 		FROM users WHERE id=?`, userID)
 	return st, err
-}
-
-// slotColumns returns the (salt, wrapped DEK) columns for a credential type.
-// The values are constants, never user input, so formatting them into SQL is safe.
-func slotColumns(t CredType) (saltCol, dekCol string) {
-	if t == PIN {
-		return "vault_pin_salt", "vault_pin_dek"
-	}
-	return "vault_pass_salt", "vault_pass_dek"
 }
 
 // wrapFor derives a KEK for cred under a fresh salt and wraps dek with it.
@@ -148,37 +109,34 @@ func (s *Service) wrapFor(ctx context.Context, cred string, dek []byte) (saltB64
 	return base64.StdEncoding.EncodeToString(salt), wrapped, err
 }
 
-func (s *Service) storeSlot(q sqlx.Execer, userID string, t CredType, saltB64, wrapped string) error {
-	saltCol, dekCol := slotColumns(t)
-	_, err := q.Exec(fmt.Sprintf(
-		`UPDATE users SET %s=?, %s=?, updated_at=strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ','now') WHERE id=?`,
-		saltCol, dekCol), saltB64, wrapped, userID)
+// store saves dek wrapped under a key derived from password.
+func (s *Service) store(ctx context.Context, userID, password string, dek []byte) error {
+	salt, wrapped, err := s.wrapFor(ctx, password, dek)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(
+		`UPDATE users SET vault_pass_salt=?, vault_pass_dek=?, updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?`,
+		salt, wrapped, userID)
 	return err
 }
 
-// Setup creates the vault with its first credential. The caller validates
-// the credential with ValidateCredential first.
-func (s *Service) Setup(ctx context.Context, userID string, t CredType, cred string) error {
+// Setup creates the vault. The caller validates the password with
+// ValidatePassword first.
+func (s *Service) Setup(ctx context.Context, userID, password string) error {
 	defer s.lockUser(userID)()
 	st, err := s.load(userID)
 	if err != nil {
 		return err
 	}
-	switch {
-	case st.legacy():
-		return ErrNeedsMigration
-	case st.configured():
+	if st.configured() {
 		return ErrAlreadyConfigured
 	}
 	dek, err := NewDEK()
 	if err != nil {
 		return err
 	}
-	salt, wrapped, err := s.wrapFor(ctx, cred, dek)
-	if err != nil {
-		return err
-	}
-	return s.storeSlot(s.db, userID, t, salt, wrapped)
+	return s.store(ctx, userID, password, dek)
 }
 
 // Unlock verifies cred and returns the user's DEK.
@@ -193,9 +151,6 @@ func (s *Service) unlockLocked(ctx context.Context, userID, cred string) ([]byte
 	if err != nil {
 		return nil, err
 	}
-	if st.legacy() {
-		return nil, ErrNeedsMigration
-	}
 	if !st.configured() {
 		return nil, ErrNotConfigured
 	}
@@ -203,28 +158,24 @@ func (s *Service) unlockLocked(ctx context.Context, userID, cred string) ([]byte
 		return nil, &LockedError{Until: until}
 	}
 
-	for _, slot := range [][2]*string{{st.PinSalt, st.PinDEK}, {st.PassSalt, st.PassDEK}} {
-		if slot[0] == nil || slot[1] == nil {
-			continue
-		}
-		salt, err := base64.StdEncoding.DecodeString(*slot[0])
-		if err != nil {
-			return nil, fmt.Errorf("corrupt vault salt: %w", err)
-		}
-		kek, err := s.kr.KEK(ctx, cred, salt)
-		if err != nil {
+	salt, err := base64.StdEncoding.DecodeString(*st.Salt)
+	if err != nil {
+		return nil, fmt.Errorf("corrupt vault salt: %w", err)
+	}
+	kek, err := s.kr.KEK(ctx, cred, salt)
+	if err != nil {
+		return nil, err
+	}
+	dek, err := Open(kek, *st.DEK)
+	if err != nil {
+		return nil, s.registerFailure(userID, st.FailedAttempts+1)
+	}
+	if st.FailedAttempts > 0 || st.LockedUntil != nil {
+		if _, err := s.db.Exec(`UPDATE users SET vault_failed_attempts=0, vault_locked_until=NULL WHERE id=?`, userID); err != nil {
 			return nil, err
 		}
-		if dek, err := Open(kek, *slot[1]); err == nil {
-			if st.FailedAttempts > 0 || st.LockedUntil != nil {
-				if _, err := s.db.Exec(`UPDATE users SET vault_failed_attempts=0, vault_locked_until=NULL WHERE id=?`, userID); err != nil {
-					return nil, err
-				}
-			}
-			return dek, nil
-		}
 	}
-	return nil, s.registerFailure(userID, st.FailedAttempts+1)
+	return dek, nil
 }
 
 // registerFailure stores the failed-attempt count. From the freeAttempts-th
@@ -252,17 +203,13 @@ func (s *Service) registerFailure(userID string, attempts int) error {
 	return result
 }
 
-// SetCredential sets or replaces the credential of type t. It is authorised
-// by any current credential. No note needs re-encryption: the DEK is unchanged.
-func (s *Service) SetCredential(ctx context.Context, userID, current string, t CredType, newCred string) error {
+// ChangePassword replaces the vault password, authorised by the current one.
+// No note needs re-encryption: the DEK is unchanged.
+func (s *Service) ChangePassword(ctx context.Context, userID, current, newPassword string) error {
 	defer s.lockUser(userID)()
 	dek, err := s.unlockLocked(ctx, userID, current)
 	if err != nil {
 		return err
 	}
-	salt, wrapped, err := s.wrapFor(ctx, newCred, dek)
-	if err != nil {
-		return err
-	}
-	return s.storeSlot(s.db, userID, t, salt, wrapped)
+	return s.store(ctx, userID, newPassword, dek)
 }

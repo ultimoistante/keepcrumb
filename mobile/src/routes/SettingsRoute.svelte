@@ -1,14 +1,13 @@
 <script lang="ts">
-    import { auth as authApi, ApiError } from "$lib/api/client";
+    import { auth as authApi } from "$lib/api/client";
     import { authStore, currentUser } from "$lib/stores/auth";
     import { resolvedTheme, theme } from "$lib/stores/theme";
     import { getServerUrl } from "$lib/serverConfig";
     import ServerSetup from "$lib/components/ServerSetup.svelte";
 
     // Vault
-    let vaultType: "pin" | "password" = "pin";
-    let oldCredential = "";
-    let vaultCredential = "";
+    let oldPassword = "";
+    let vaultPassword = "";
     let vaultConfirm = "";
     let vaultLoading = false;
     let vaultError = "";
@@ -24,73 +23,36 @@
     async function saveVault() {
         vaultError = "";
         vaultSuccess = "";
-        if (vaultCredential !== vaultConfirm) {
-            vaultError = "Credentials do not match";
-            return;
-        }
-        if (vaultType === "pin") {
-            if (!/^\d{4,8}$/.test(vaultCredential)) {
-                vaultError = "PIN must be 4-8 digits";
-                return;
-            }
-        } else if (vaultCredential.length < 6) {
+        if (vaultPassword.length < 6) {
             vaultError = "Vault password must be at least 6 characters";
             return;
         }
-        if ($currentUser?.has_vault && !oldCredential) {
-            vaultError = "Current credential is required to update the vault";
+        if (vaultPassword !== vaultConfirm) {
+            vaultError = "Passwords do not match";
+            return;
+        }
+        if ($currentUser?.has_vault && !oldPassword) {
+            vaultError = "The current vault password is required to change it";
             return;
         }
         vaultLoading = true;
         try {
             if ($currentUser?.has_vault) {
-                await authApi.setVaultCredential(vaultType, oldCredential, vaultCredential);
-                vaultSuccess = `Vault ${vaultType === "pin" ? "PIN" : "password"} updated. Both PIN and password unlock the same notes.`;
+                await authApi.changeVaultPassword(oldPassword, vaultPassword);
+                vaultSuccess = "Vault password updated.";
             } else {
-                await authApi.setupVault(vaultType, vaultCredential);
-                vaultSuccess = "Vault credential saved successfully!";
+                await authApi.setupVault(vaultPassword);
+                vaultSuccess = "Vault password saved.";
             }
-            oldCredential = "";
-            vaultCredential = "";
+            oldPassword = "";
+            vaultPassword = "";
             vaultConfirm = "";
-            const user = await authApi.me();
-            authStore.setUser(user);
-        } catch (e: unknown) {
-            vaultError = e instanceof Error ? e.message : "Failed to save vault credential";
-        } finally {
-            vaultLoading = false;
-        }
-    }
-
-    // Legacy (v1) vault upgrade
-    let migratePin = "";
-    let migratePassword = "";
-    let migrateForce = false;
-    let migrateUnreadable = 0;
-    let migrateLoading = false;
-    let migrateError = "";
-
-    async function migrateVault() {
-        migrateError = "";
-        migrateLoading = true;
-        try {
-            const res = await authApi.migrateVault(migratePin, migratePassword, migrateForce);
-            vaultSuccess =
-                res.unreadable_notes > 0
-                    ? `Vault upgraded. ${res.unreadable_notes} note(s) encrypted with an older credential remain locked.`
-                    : "Vault upgraded. PIN and password now unlock the same notes.";
-            migratePin = "";
-            migratePassword = "";
-            migrateForce = false;
-            migrateUnreadable = 0;
+            // Refresh user info to reflect has_vault
             authStore.setUser(await authApi.me());
         } catch (e: unknown) {
-            if (e instanceof ApiError && typeof e.data.unreadable_notes === "number") {
-                migrateUnreadable = e.data.unreadable_notes;
-            }
-            migrateError = e instanceof Error ? e.message : "Failed to upgrade vault";
+            vaultError = e instanceof Error ? e.message : "Failed to save the vault password";
         } finally {
-            migrateLoading = false;
+            vaultLoading = false;
         }
     }
 
@@ -180,85 +142,32 @@
                 </div>
                 <div class="card-body">
                     <p class="body-text">
-                        Set a PIN or vault password to encrypt your secret notes. This is
+                        A vault password encrypts your secret notes. It is
                         <strong>separate</strong> from your login password.
                     </p>
 
-                    {#if $currentUser?.vault_needs_migration}
-                        <div class="info-banner info-blue">
-                            <span>Your vault uses an older format. Enter your current credentials once to upgrade it. Until then, secret notes cannot be opened.</span>
-                        </div>
-                        {#if $currentUser.vault_has_pin}
-                            <div class="field">
-                                <label class="field-label" for="migrate-pin">Current PIN</label>
-                                <input id="migrate-pin" type="password" inputmode="numeric" class="field-input" placeholder="••••" bind:value={migratePin} autocomplete="off" />
-                            </div>
-                        {/if}
-                        {#if $currentUser.vault_has_password}
-                            <div class="field">
-                                <label class="field-label" for="migrate-pass">Current vault password</label>
-                                <input id="migrate-pass" type="password" class="field-input" placeholder="••••••••" bind:value={migratePassword} autocomplete="off" />
-                            </div>
-                        {/if}
-                        {#if migrateUnreadable > 0}
-                            <label class="field">
-                                <span><input type="checkbox" bind:checked={migrateForce} /> Continue anyway. {migrateUnreadable} unreadable note(s) will stay locked.</span>
-                            </label>
-                        {/if}
-                        {#if migrateError}
-                            <div class="alert alert-error">{migrateError}</div>
-                        {/if}
-                        <button class="btn-primary" on:click={migrateVault} disabled={migrateLoading || ($currentUser.vault_has_pin && !migratePin) || ($currentUser.vault_has_password && !migratePassword) || (migrateUnreadable > 0 && !migrateForce)} type="button">
-                            {#if migrateLoading}<span class="spinner" />{/if}
-                            Upgrade vault
-                        </button>
-                    {:else}
-                    {#if $currentUser?.has_vault}
-                        <div class="info-banner info-green">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-                            </svg>
-                            <span>Set or replace your PIN or vault password. Authorise the change with any credential you already have. Secret notes are not re-encrypted.</span>
-                        </div>
-                    {:else}
-                        <div class="info-banner info-blue">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <circle cx="12" cy="12" r="10" /><path d="M12 16v-4m0-4h.01" />
-                            </svg>
-                            <span>Set a PIN or vault password to encrypt your secret notes. Keep it safe — it derives the encryption key.</span>
-                        </div>
-                    {/if}
-
-                    <!-- Credential type -->
-                    <div class="cred-type-row">
-                        <span class="row-label">Credential type</span>
-                        <div class="segmented">
-                            <button class="seg-btn" class:active={vaultType === "pin"} on:click={() => (vaultType = "pin")} type="button">Numeric PIN</button>
-                            <button class="seg-btn" class:active={vaultType === "password"} on:click={() => (vaultType = "password")} type="button">Password</button>
-                        </div>
+                    <div class="info-banner info-blue">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10" /><path d="M12 16v-4m0-4h.01" />
+                        </svg>
+                        <span>{$currentUser?.has_vault ? "Change your vault password. Secret notes are not re-encrypted." : "The encryption key depends on this password, so keep it safe: it cannot be recovered."}</span>
                     </div>
 
                     {#if $currentUser?.has_vault}
                         <div class="field">
-                            <label class="field-label" for="vault-old">
-                                Current PIN or vault password
-                            </label>
-                            <input id="vault-old" type="password" class="field-input" placeholder={vaultType === "pin" ? "••••" : "••••••••"} bind:value={oldCredential} autocomplete="current-password" inputmode="text" />
+                            <label class="field-label" for="vault-old">Current vault password</label>
+                            <input id="vault-old" type="password" class="field-input" placeholder="••••••••" bind:value={oldPassword} autocomplete="current-password" />
                         </div>
                     {/if}
 
                     <div class="field">
-                        <label class="field-label" for="vault-new">
-                            {$currentUser?.has_vault ? (vaultType === "pin" ? "New PIN (4-8 digits)" : "New vault password") : vaultType === "pin" ? "PIN (4-8 digits)" : "Vault password"}
-                        </label>
-                        <input id="vault-new" type="password" class="field-input" placeholder={vaultType === "pin" ? "••••" : "••••••••"} bind:value={vaultCredential} autocomplete="off" inputmode={vaultType === "pin" ? "numeric" : "text"} />
+                        <label class="field-label" for="vault-new">{$currentUser?.has_vault ? "New vault password" : "Vault password (at least 6 characters)"}</label>
+                        <input id="vault-new" type="password" class="field-input" placeholder="••••••••" bind:value={vaultPassword} autocomplete="new-password" />
                     </div>
 
                     <div class="field">
-                        <label class="field-label" for="vault-confirm">
-                            Confirm {$currentUser?.has_vault ? "new " : ""}{vaultType === "pin" ? "PIN" : "vault password"}
-                        </label>
-                        <input id="vault-confirm" type="password" class="field-input" placeholder={vaultType === "pin" ? "••••" : "••••••••"} bind:value={vaultConfirm} autocomplete="off" inputmode={vaultType === "pin" ? "numeric" : "text"} />
+                        <label class="field-label" for="vault-confirm">Confirm {$currentUser?.has_vault ? "new " : ""}vault password</label>
+                        <input id="vault-confirm" type="password" class="field-input" placeholder="••••••••" bind:value={vaultConfirm} autocomplete="new-password" />
                     </div>
 
                     {#if vaultError}
@@ -268,13 +177,12 @@
                         <div class="alert alert-success">{vaultSuccess}</div>
                     {/if}
 
-                    <button class="btn-primary" on:click={saveVault} disabled={vaultLoading || !vaultCredential || !vaultConfirm || ($currentUser?.has_vault && !oldCredential)} type="button">
+                    <button class="btn-primary" on:click={saveVault} disabled={vaultLoading || !vaultPassword || !vaultConfirm || ($currentUser?.has_vault && !oldPassword)} type="button">
                         {#if vaultLoading}
                             <span class="spinner" />
                         {/if}
-                        {$currentUser?.has_vault ? "Update vault credential" : "Set vault credential"}
+                        {$currentUser?.has_vault ? "Change vault password" : "Set vault password"}
                     </button>
-                    {/if}
                 </div>
             </section>
 
@@ -493,11 +401,6 @@
         margin-top: 1px;
     }
 
-    .info-green {
-        background: rgba(34, 197, 94, 0.1);
-        border: 1px solid rgba(34, 197, 94, 0.25);
-        color: #16a34a;
-    }
 
     .info-blue {
         background: rgba(59, 130, 246, 0.1);
@@ -505,49 +408,11 @@
         color: #1d4ed8;
     }
 
-    .cred-type-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-    }
 
-    .row-label {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--color-text-muted);
-        flex-shrink: 0;
-    }
 
-    .segmented {
-        display: flex;
-        border: 1.5px solid var(--color-border);
-        border-radius: 8px;
-        overflow: hidden;
-    }
 
-    .seg-btn {
-        height: 30px;
-        padding: 0 12px;
-        font-size: 12px;
-        border: none;
-        background: transparent;
-        color: var(--color-text-secondary);
-        cursor: pointer;
-        transition:
-            background 0.15s,
-            color 0.15s;
-        -webkit-tap-highlight-color: transparent;
-    }
 
-    .seg-btn:not(:last-child) {
-        border-right: 1.5px solid var(--color-border);
-    }
 
-    .seg-btn.active {
-        background: var(--color-accent);
-        color: #fff;
-    }
 
     .field {
         display: flex;

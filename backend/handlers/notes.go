@@ -413,12 +413,12 @@ func (h *NotesHandler) setNoteTags(userID, noteID string, tagIDs []string) error
 
 const encVersionDEK = 2
 
-var errLegacyNote = errors.New("note encrypted with a previous vault credential")
+var errOrphanedNote = errors.New("note encrypted with a removed vault credential")
 
 // openVault returns the user's DEK, or writes the error response and returns false.
 func (h *NotesHandler) openVault(w http.ResponseWriter, r *http.Request, userID, cred string) ([]byte, bool) {
 	if cred == "" {
-		jsonError(w, http.StatusUnprocessableEntity, "vault credential required")
+		jsonError(w, http.StatusUnprocessableEntity, "vault password required")
 		return nil, false
 	}
 	dek, err := h.vault.Unlock(r.Context(), userID, cred)
@@ -442,14 +442,14 @@ func openBody(n *models.Note, dek []byte) (string, error) {
 		return "", nil
 	}
 	if n.EncVersion != encVersionDEK {
-		return "", errLegacyNote
+		return "", errOrphanedNote
 	}
 	return utils.DecryptBodyWithKey(n.Body, *n.BodyNonce, dek)
 }
 
 func writeOpenBodyError(w http.ResponseWriter, err error) {
-	if errors.Is(err, errLegacyNote) {
-		jsonError(w, http.StatusUnprocessableEntity, "this note was encrypted with an older vault credential and cannot be opened")
+	if errors.Is(err, errOrphanedNote) {
+		jsonError(w, http.StatusUnprocessableEntity, "this note was encrypted with a removed PIN or an older vault format and cannot be opened")
 		return
 	}
 	jsonError(w, http.StatusInternalServerError, "failed to decrypt note")

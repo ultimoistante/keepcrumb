@@ -1,6 +1,6 @@
 // Package vault implements envelope encryption for secret notes: a random
 // data-encryption key (DEK) per user encrypts note bodies; the DEK is stored
-// wrapped by one key-encryption key (KEK) per configured credential.
+// wrapped by a key-encryption key (KEK) derived from the vault password.
 package vault
 
 import (
@@ -25,7 +25,7 @@ var ErrDecrypt = errors.New("vault: decryption failed")
 // Keyring derives KEKs from credentials.
 // KEK = HMAC-SHA256(pepper, Argon2id(credential, salt)).
 // The pepper lives only in the server environment, so a stolen database
-// alone is not enough to brute-force short PINs offline.
+// alone is not enough to brute-force weak passwords offline.
 type Keyring struct {
 	pepper  []byte
 	sem     chan struct{}

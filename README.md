@@ -7,7 +7,7 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 ## Features
 
 - **Rich text editor** — TipTap-powered editor with a toolbar (headings, bold/italic/strikethrough, links, bullet/ordered/task lists, tables, code blocks, blockquotes, emoji picker, undo/redo) and a table context toolbar
-- **Secret notes** — body encrypted at rest with **AES-256-GCM** using a per-user random data key. The data key is stored wrapped once per vault credential (PIN and/or password), with a key derived via **Argon2id** and a server-side pepper (`VAULT_PEPPER`). PIN and password unlock the same notes; after 5 wrong attempts the vault locks with exponential back-off. Encryption is **server-side**: the server sees the plaintext while unlocking. Attachments of secret notes are **not** encrypted.
+- **Secret notes** — body encrypted at rest with **AES-256-GCM** using a per-user random data key, itself encrypted with a key derived from your **vault password** via **Argon2id** and a server-side pepper (`VAULT_PEPPER`). After 5 wrong attempts the vault locks with exponential back-off. Encryption is **server-side**: the server sees the plaintext while unlocking. Attachments of secret notes are **not** encrypted.
 - **File attachments** — attach any file to a note; images are shown as clickable thumbnails with a full-size lightbox and download button; audio files are played back inline with an HTML5 player
 - **Voice memos** — record audio directly from the note editor; saved as an attachment
 - **Note references** — insert links to other notes via the bottom bar picker
@@ -92,7 +92,7 @@ cd keepcrumb
 1. Open **http://localhost:5173**. On an empty database you are taken to the first-time setup page.
 2. Paste the **setup token** printed by `run.sh` (also in `/tmp/keepcrumb-backend.log`).
 3. Create the administrator account.
-4. To use secret notes, set a vault PIN or password in **Settings**.
+4. To use secret notes, set a vault password in **Settings**.
 
 On the first run, `JWT_SECRET` and `VAULT_PEPPER` are generated into `backend/.dev-secrets` (git-ignored). Keep that file as long as you keep the development database: without the same `VAULT_PEPPER` its secret notes cannot be read. Never use it in production.
 
@@ -255,7 +255,7 @@ notes.example.com {
 1. Open `https://notes.example.com`.
 2. Get the token on the server: `keepcrumbctl token`.
 3. Paste it, create the administrator account and choose whether others may register themselves.
-4. In **Settings**, set a vault PIN or password to use secret notes.
+4. In **Settings**, set a vault password to use secret notes.
 5. Add further users from the **Users** page.
 
 The generated token changes at every restart until setup is completed. To fix it in advance, add `SETUP_TOKEN=...` to the configuration file.
@@ -270,7 +270,7 @@ ssh -L 8080:127.0.0.1:8080 user@server
 
 ### Plain HTTP on a LAN (not recommended)
 
-Passwords and vault credentials would travel unencrypted. If you accept that, set in the configuration file:
+Login and vault passwords would travel unencrypted. If you accept that, set in the configuration file:
 
 ```
 LISTEN_ADDR=0.0.0.0
@@ -604,10 +604,6 @@ chown keepcrumb:keepcrumb /var/lib/keepcrumb/keepcrumb.db*
 keepcrumbctl start
 ```
 
-### Upgrading from versions before the vault v2
-
-Each user with secret notes is asked once, in **Settings**, to enter their current PIN and/or password to upgrade the vault.
-
 ---
 
 ## Troubleshooting
@@ -622,7 +618,7 @@ Each user with secret notes is asked once, in **Settings**, to enter their curre
 | Upload fails with a large file | raise `MAX_UPLOAD_MB` and the proxy's body size limit |
 | Everybody gets `429 Too Many Requests` | `TRUSTED_PROXIES` does not include the proxy, so all users share one address |
 | Secret notes cannot be unlocked after moving the server | `VAULT_PEPPER` differs from the original one |
-| `423` when unlocking | too many wrong PIN or password attempts; wait for the time shown |
+| `423` when unlocking | too many wrong vault password attempts; wait for the time shown |
 | Mobile app: "The server address must start with https://" | release builds require HTTPS |
 | Mobile app cannot reach the server | check the address, the certificate, and that the proxy is reachable from the phone |
 
@@ -640,9 +636,8 @@ Start with `keepcrumbctl logs`.
 | POST   | `/api/auth/refresh`    | —    | Refresh access token via httpOnly cookie       |
 | POST   | `/api/auth/logout`     | —    | Revoke the presented refresh token             |
 | GET    | `/api/auth/me`         | JWT  | Get current user info                          |
-| POST   | `/api/auth/vault`      | JWT  | Create the vault (first PIN or password)       |
-| PATCH  | `/api/auth/vault`      | JWT  | Add or replace PIN / vault password            |
-| POST   | `/api/auth/vault/migrate` | JWT | Upgrade a vault created by an older version |
+| POST   | `/api/auth/vault`      | JWT  | Create the vault (`password`)                  |
+| PATCH  | `/api/auth/vault`      | JWT  | Change the vault password (`old_password`, `new_password`) |
 
 ### Notes
 | Method | Path                       | Auth | Description                                                         |
@@ -674,12 +669,12 @@ Start with `keepcrumbctl logs`.
 
 ## Secret notes — how it works
 
-1. The user creates a vault with a **PIN** (4–8 digits) or a **vault password** (`POST /api/auth/vault`). The server generates a random 32-byte data key (DEK)
-2. The DEK is stored encrypted with a key derived from the credential: `HMAC-SHA256(VAULT_PEPPER, Argon2id(credential, salt))`. A second credential wraps the same DEK (`PATCH /api/auth/vault`)
+1. The user creates a vault with a **vault password** of at least 6 characters (`POST /api/auth/vault`). The server generates a random 32-byte data key (DEK)
+2. The DEK is stored encrypted with a key derived from the password: `HMAC-SHA256(VAULT_PEPPER, Argon2id(password, salt))`. Changing the password (`PATCH /api/auth/vault`) re-encrypts only the DEK
 3. Secret note bodies are encrypted with the DEK using **AES-256-GCM**
 4. Listing or fetching notes **never returns secret bodies** (`body: null`, `is_locked: true`)
-5. `POST /api/notes/{id}/unlock` verifies the credential by unwrapping the DEK and returns the plaintext **only in that response**
-6. A wrong credential returns `403`; after 5 consecutive failures the vault locks (`423`, `Retry-After`) for 1 minute, doubling up to 24 hours
+5. `POST /api/notes/{id}/unlock` verifies the password (field `credential`) by unwrapping the DEK and returns the plaintext **only in that response**
+6. A wrong password returns `403`; after 5 consecutive failures the vault locks (`423`, `Retry-After`) for 1 minute, doubling up to 24 hours
 
 ---
 

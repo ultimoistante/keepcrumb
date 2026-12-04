@@ -298,8 +298,7 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 // ── Vault ─────────────────────────────────────────────────────────────────────
 
 type vaultSetupRequest struct {
-	Type       string `json:"type"`       // "pin" or "password"
-	Credential string `json:"credential"` // the PIN or password value
+	Password string `json:"password"`
 }
 
 // SetupVault creates the vault. Refused (409) if one already exists, so it
@@ -311,75 +310,43 @@ func (h *AuthHandler) SetupVault(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	t := vault.CredType(req.Type)
-	if err := vault.ValidateCredential(t, req.Credential); err != nil {
+	if err := vault.ValidatePassword(req.Password); err != nil {
 		jsonError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if err := h.vault.Setup(r.Context(), userID, t, req.Credential); err != nil {
+	if err := h.vault.Setup(r.Context(), userID, req.Password); err != nil {
 		writeVaultError(w, err)
 		return
 	}
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault configured"})
 }
 
-type vaultSetCredentialRequest struct {
-	Type          string `json:"type"`           // credential to set or replace
-	OldCredential string `json:"old_credential"` // any current credential (PIN or password)
-	NewCredential string `json:"new_credential"`
+type vaultPasswordRequest struct {
+	OldPassword string `json:"old_password"`
+	NewPassword string `json:"new_password"`
 }
 
-// SetVaultCredential adds or replaces the PIN or the password. No re-encryption.
-func (h *AuthHandler) SetVaultCredential(w http.ResponseWriter, r *http.Request) {
+// ChangeVaultPassword replaces the vault password. No re-encryption.
+func (h *AuthHandler) ChangeVaultPassword(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	var req vaultSetCredentialRequest
+	var req vaultPasswordRequest
 	if err := decodeJSON(r, &req); err != nil {
 		jsonError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	t := vault.CredType(req.Type)
-	if err := vault.ValidateCredential(t, req.NewCredential); err != nil {
+	if err := vault.ValidatePassword(req.NewPassword); err != nil {
 		jsonError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	if req.OldCredential == "" {
-		jsonError(w, http.StatusUnprocessableEntity, "old_credential is required")
+	if req.OldPassword == "" {
+		jsonError(w, http.StatusUnprocessableEntity, "old_password is required")
 		return
 	}
-	if err := h.vault.SetCredential(r.Context(), userID, req.OldCredential, t, req.NewCredential); err != nil {
+	if err := h.vault.ChangePassword(r.Context(), userID, req.OldPassword, req.NewPassword); err != nil {
 		writeVaultError(w, err)
 		return
 	}
-	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault credential updated"})
-}
-
-type vaultMigrateRequest struct {
-	PIN      string `json:"pin"`
-	Password string `json:"password"`
-	Force    bool   `json:"force"` // keep unreadable notes locked and proceed
-}
-
-// MigrateVault upgrades a legacy vault. All configured legacy credentials are required.
-func (h *AuthHandler) MigrateVault(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	var req vaultMigrateRequest
-	if err := decodeJSON(r, &req); err != nil {
-		jsonError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-	unreadable, err := h.vault.Migrate(r.Context(), userID, req.PIN, req.Password, req.Force)
-	if errors.Is(err, vault.ErrUndecryptable) {
-		jsonResponse(w, http.StatusUnprocessableEntity, map[string]any{
-			"error":            "some secret notes cannot be decrypted with these credentials (they were probably encrypted with an older credential); retry with force to keep them locked and continue",
-			"unreadable_notes": unreadable,
-		})
-		return
-	}
-	if err != nil {
-		writeVaultError(w, err)
-		return
-	}
-	jsonResponse(w, http.StatusOK, map[string]any{"message": "vault upgraded", "unreadable_notes": unreadable})
+	jsonResponse(w, http.StatusOK, map[string]string{"message": "vault password updated"})
 }
 
 // ── helpers ───────────────────────────────────────────────────────────────────

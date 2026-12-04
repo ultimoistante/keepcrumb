@@ -72,8 +72,7 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 
 			r.Get("/api/auth/me", authHandler.Me)
 			r.Post("/api/auth/vault", authHandler.SetupVault)
-			r.Patch("/api/auth/vault", authHandler.SetVaultCredential)
-			r.Post("/api/auth/vault/migrate", authHandler.MigrateVault)
+			r.Patch("/api/auth/vault", authHandler.ChangeVaultPassword)
 
 			r.Get("/api/notes", notesHandler.List)
 			r.Post("/api/notes", notesHandler.Create)

@@ -11,7 +11,7 @@ import (
 	"keepcrumb/backend/vault"
 )
 
-// writeVaultError maps vault errors to HTTP responses. A wrong credential is
+// writeVaultError maps vault errors to HTTP responses. A wrong password is
 // 403, never 401: clients auto-refresh and retry on 401, which would count
 // every wrong guess twice against the lockout.
 func writeVaultError(w http.ResponseWriter, err error) {
@@ -25,13 +25,9 @@ func writeVaultError(w http.ResponseWriter, err error) {
 		w.Header().Set("Retry-After", strconv.Itoa(secs))
 		jsonError(w, http.StatusLocked, "vault temporarily locked after too many failed attempts")
 	case errors.Is(err, vault.ErrInvalidCredential):
-		jsonError(w, http.StatusForbidden, "invalid vault credential")
-	case errors.Is(err, vault.ErrNeedsMigration):
-		jsonError(w, http.StatusConflict, "vault upgrade required: open Settings to upgrade it")
+		jsonError(w, http.StatusForbidden, "invalid vault password")
 	case errors.Is(err, vault.ErrAlreadyConfigured):
 		jsonError(w, http.StatusConflict, "vault already configured")
-	case errors.Is(err, vault.ErrNotLegacy):
-		jsonError(w, http.StatusConflict, "vault does not need an upgrade")
 	case errors.Is(err, vault.ErrNotConfigured):
 		jsonError(w, http.StatusUnprocessableEntity, "vault not configured")
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
