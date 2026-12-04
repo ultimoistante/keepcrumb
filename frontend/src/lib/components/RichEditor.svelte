@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, createEventDispatcher, tick } from "svelte";
+    import { onMount, onDestroy, untrack } from "svelte";
     import { Editor } from "@tiptap/core";
     import StarterKit from "@tiptap/starter-kit";
     import TaskList from "@tiptap/extension-task-list";
@@ -11,10 +11,10 @@
     import TableHeader from "@tiptap/extension-table-header";
     import TableCell from "@tiptap/extension-table-cell";
 
-    import FileSymlink from "lucide-svelte/icons/file-symlink";
-    import Mic from "lucide-svelte/icons/mic";
-    import Paperclip from "lucide-svelte/icons/paperclip";
-    import Square from "lucide-svelte/icons/square";
+    import FileSymlink from "@lucide/svelte/icons/file-symlink";
+    import Mic from "@lucide/svelte/icons/mic";
+    import Paperclip from "@lucide/svelte/icons/paperclip";
+    import Square from "@lucide/svelte/icons/square";
     import { toast } from "svelte-sonner";
     import { Button } from "$lib/components/ui/button";
     import { Input } from "$lib/components/ui/input";
@@ -24,44 +24,55 @@
     import ToolbarButton from "./editor/ToolbarButton.svelte";
     import AttachmentList from "./note/AttachmentList.svelte";
 
-    // ── Props ─────────────────────────────────────────────────────────────────
-    export let content: string = "";
-    export let editable: boolean = true;
-    export let placeholder: string = "Start writing…";
-    export let noteId: string | null = null;
-    export let allNotes: Note[] = [];
-    export let attachments: Attachment[] = [];
+    
+    interface Props {
+        onchange: (html: string) => void;
+        onautoSave: () => void;
+        onattachmentAdded: (attachment: Attachment) => void;
+        onattachmentDeleted: (id: string) => void;
+        // ── Props ─────────────────────────────────────────────────────────────────
+        content?: string;
+        editable?: boolean;
+        placeholder?: string;
+        noteId?: string | null;
+        allNotes?: Note[];
+        attachments?: Attachment[];
+    }
 
-    const dispatch = createEventDispatcher<{
-        change: string;
-        attachmentAdded: Attachment;
-        attachmentDeleted: string;
-        autoSave: void;
-    }>();
+    let {
+        content = "",
+        editable = true,
+        placeholder = "Start writing…",
+        noteId = null,
+        allNotes = [],
+        attachments = [], onchange, onautoSave, onattachmentAdded, onattachmentDeleted }: Props = $props();
+
 
     let editorEl: HTMLDivElement;
-    let editor: Editor;
+    let editor = $state.raw<Editor>();
+    // The editor mutates in place: this counter tells the toolbar to read it again.
+    let version = $state(0);
     let isInternalUpdate = false;
 
     // ── Emoji picker ──────────────────────────────────────────────────────────
-    let showEmojiPicker = false;
+    let showEmojiPicker = $state(false);
 
     // ── Link input ────────────────────────────────────────────────────────────
-    let showLinkInput = false;
-    let linkUrl = "";
+    let showLinkInput = $state(false);
+    let linkUrl = $state("");
 
     // ── Note ref picker ───────────────────────────────────────────────────────
-    let showNoteRefPicker = false;
-    let noteRefSearch = "";
-    $: filteredNotes = allNotes.filter((n) => n.title.toLowerCase().includes(noteRefSearch.toLowerCase()));
+    let showNoteRefPicker = $state(false);
+    let noteRefSearch = $state("");
+    let filteredNotes = $derived(allNotes.filter((n) => n.title.toLowerCase().includes(noteRefSearch.toLowerCase())));
 
     // ── File upload ───────────────────────────────────────────────────────────
-    let fileInput: HTMLInputElement;
-    let uploading = false;
+    let fileInput = $state<HTMLInputElement>();
+    let uploading = $state(false);
 
     // ── Voice recording ───────────────────────────────────────────────────────
-    let isRecording = false;
-    let recordingSeconds = 0;
+    let isRecording = $state(false);
+    let recordingSeconds = $state(0);
     let mediaRecorder: MediaRecorder | null = null;
     let recordingChunks: Blob[] = [];
     let recordingTimer: ReturnType<typeof setInterval> | null = null;
@@ -90,11 +101,11 @@
             ],
             content: content || "",
             onTransaction: () => {
-                editor = editor; // force Svelte reactivity
+                version += 1;
             },
             onUpdate: ({ editor }) => {
                 isInternalUpdate = true;
-                dispatch("change", editor.getHTML());
+                onchange(editor.getHTML());
                 setTimeout(() => {
                     isInternalUpdate = false;
                 }, 0);
@@ -108,16 +119,21 @@
         mediaStream?.getTracks().forEach((t) => t.stop());
     });
 
-    // Sync external content changes
-    $: if (editor && content !== undefined && !isInternalUpdate) {
-        const current = editor.getHTML();
-        if (current !== content) {
-            editor.commands.setContent(content, false);
-        }
-    }
+    // Sync external content changes. Only `content` and the editor are
+    // dependencies: updating the editor runs callbacks that write state.
+    $effect(() => {
+        const next = content;
+        const current = editor;
+        untrack(() => {
+            if (current && !isInternalUpdate && current.getHTML() !== next) current.commands.setContent(next, false);
+        });
+    });
 
-    // Sync editable prop
-    $: if (editor) editor.setEditable(editable);
+    $effect(() => {
+        const next = editable;
+        const current = editor;
+        untrack(() => current?.setEditable(next));
+    });
 
     // ── Emoji ─────────────────────────────────────────────────────────────────
 
@@ -217,7 +233,7 @@
         let targetNoteId = noteId;
 
         if (!targetNoteId) {
-            dispatch("autoSave");
+            onautoSave();
             // Wait up to 5 s for the parent to populate noteId via prop update
             const start = Date.now();
             while (!noteId && Date.now() - start < 5000) {
@@ -234,7 +250,7 @@
 
         try {
             const att = await attachmentsApi.upload(targetNoteId, file);
-            dispatch("attachmentAdded", att);
+            onattachmentAdded(att);
         } catch (e) {
             toast.error("Upload failed: " + (e instanceof Error ? e.message : "unknown error"));
         } finally {
@@ -299,32 +315,32 @@
 </script>
 
 {#if editor && editable}
-    <EditorToolbar {editor} emojiOpen={showEmojiPicker} on:emoji={() => { showEmojiPicker = !showEmojiPicker; showLinkInput = false; }} on:link={() => { toggleLink(); showEmojiPicker = false; }} />
+    <EditorToolbar {editor} {version} emojiOpen={showEmojiPicker} onemoji={() => { showEmojiPicker = !showEmojiPicker; showLinkInput = false; }} onlink={() => { toggleLink(); showEmojiPicker = false; }} />
 
     {#if showEmojiPicker}
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="emoji-panel border-b p-2" use:emojiPicker on:keydown={panelKeydown} />
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="emoji-panel border-b p-2" use:emojiPicker onkeydown={panelKeydown}></div>
     {/if}
 
     {#if showLinkInput}
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="flex gap-2 border-b p-2" use:focus on:keydown={panelKeydown}>
-            <Input class="h-9" placeholder="https://…" aria-label="Link address" bind:value={linkUrl} on:keydown={(e) => e.key === "Enter" && (e.preventDefault(), applyLink())} />
-            <Button size="sm" on:click={applyLink}>Apply</Button>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="flex gap-2 border-b p-2" use:focus onkeydown={panelKeydown}>
+            <Input class="h-9" placeholder="https://…" aria-label="Link address" bind:value={linkUrl} onkeydown={(e) => e.key === "Enter" && (e.preventDefault(), applyLink())} />
+            <Button size="sm" onclick={applyLink}>Apply</Button>
         </div>
     {/if}
 {/if}
 
-<div bind:this={editorEl} class="prose prose-sm note-prose max-w-none px-4 py-3 min-h-[160px] break-words focus-within:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-[140px]" />
+<div bind:this={editorEl} class="prose prose-sm note-prose max-w-none px-4 py-3 min-h-[160px] break-words focus-within:outline-none [&_.ProseMirror]:outline-none [&_.ProseMirror]:min-h-[140px]"></div>
 
 {#if editable}
     <div class="flex flex-wrap items-center gap-1 border-t px-2 py-1.5">
-        <ToolbarButton label="Link to another note" active={showNoteRefPicker} on:click={() => (showNoteRefPicker = !showNoteRefPicker)}>
+        <ToolbarButton label="Link to another note" active={showNoteRefPicker} onclick={() => (showNoteRefPicker = !showNoteRefPicker)}>
             <FileSymlink class="h-4 w-4" />Note
         </ToolbarButton>
 
-        <input type="file" class="hidden" bind:this={fileInput} on:change={handleFileSelected} />
-        <ToolbarButton label="Attach file" disabled={uploading} on:click={() => fileInput.click()}>
+        <input type="file" class="hidden" bind:this={fileInput} onchange={handleFileSelected} />
+        <ToolbarButton label="Attach file" disabled={uploading} onclick={() => fileInput?.click()}>
             {#if uploading}
                 <Spinner />Uploading…
             {:else}
@@ -332,7 +348,7 @@
             {/if}
         </ToolbarButton>
 
-        <ToolbarButton label={isRecording ? "Stop recording" : "Record voice memo"} class={isRecording ? "text-destructive" : ""} on:click={toggleRecording}>
+        <ToolbarButton label={isRecording ? "Stop recording" : "Record voice memo"} class={isRecording ? "text-destructive" : ""} onclick={toggleRecording}>
             {#if isRecording}
                 <Square class="h-4 w-4 animate-pulse fill-current" />{formatSeconds(recordingSeconds)}
             {:else}
@@ -342,12 +358,12 @@
     </div>
 
     {#if showNoteRefPicker}
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="grid gap-2 border-t p-2" use:focus on:keydown={panelKeydown}>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="grid gap-2 border-t p-2" use:focus onkeydown={panelKeydown}>
             <Input class="h-9" placeholder="Search notes…" aria-label="Search notes to link" bind:value={noteRefSearch} />
             <div class="max-h-40 overflow-y-auto">
                 {#each filteredNotes as n (n.id)}
-                    <button type="button" class="block w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" on:click={() => insertNoteRef(n)}>{n.title || "(Untitled)"}</button>
+                    <button type="button" class="block w-full truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent" onclick={() => insertNoteRef(n)}>{n.title || "(Untitled)"}</button>
                 {:else}
                     <p class="p-2 text-center text-xs text-muted-foreground">No notes found</p>
                 {/each}
@@ -357,7 +373,7 @@
 
     {#if attachments.length}
         <div class="border-t p-3">
-            <AttachmentList {attachments} removable on:deleted={(e) => dispatch("attachmentDeleted", e.detail)} />
+            <AttachmentList {attachments} removable ondeleted={onattachmentDeleted} />
         </div>
     {/if}
 {/if}
@@ -372,7 +388,7 @@
     :global(.ProseMirror p.is-editor-empty:first-child::before) {
         content: attr(data-placeholder);
         float: left;
-        color: hsl(var(--muted-foreground));
+        color: var(--muted-foreground);
         pointer-events: none;
         height: 0;
     }
@@ -399,21 +415,21 @@
         table-layout: fixed;
     }
     :global(.ProseMirror table td, .ProseMirror table th) {
-        border: 1px solid hsl(var(--border));
+        border: 1px solid var(--border);
         padding: 0.3rem 0.5rem;
         min-width: 2rem;
         vertical-align: top;
     }
     :global(.ProseMirror table th) {
-        background: hsl(var(--muted));
+        background: var(--muted);
         font-weight: 600;
     }
     :global(.ProseMirror .note-link) {
-        color: hsl(var(--primary));
+        color: var(--primary);
         text-decoration: underline;
         cursor: pointer;
     }
     :global(.selectedCell) {
-        background: hsl(var(--primary) / 0.1);
+        background: color-mix(in srgb, var(--primary) 10%, transparent);
     }
 </style>

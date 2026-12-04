@@ -1,21 +1,27 @@
 <script lang="ts">
-    import { createEventDispatcher } from "svelte";
     import { notes as notesApi } from "$lib/api/client";
     import type { Note } from "$lib/api/client";
 
-    export let note: Note | null = null;
-    export let open: boolean = false;
-
-    const dispatch = createEventDispatcher<{ unlocked: Note; close: void }>();
-
-    let credential = "";
-    let loading = false;
-    let error = "";
-
-    $: if (open) {
-        credential = "";
-        error = "";
+    interface Props {
+        onunlocked: (note: Note) => void;
+        onclose: () => void;
+        note?: Note | null;
+        open?: boolean;
     }
+
+    let { note = null, open = false, onunlocked, onclose }: Props = $props();
+
+
+    let credential = $state("");
+    let loading = $state(false);
+    let error = $state("");
+
+    $effect.pre(() => {
+        if (open) {
+            credential = "";
+            error = "";
+        }
+    });
 
     async function unlock() {
         if (!note) return;
@@ -23,26 +29,26 @@
         loading = true;
         try {
             const unlocked = await notesApi.unlock(note.id, credential);
-            dispatch("unlocked", unlocked);
+            onunlocked(unlocked);
         } catch (e: unknown) {
-            error = e instanceof Error ? e.message : "Invalid credential";
+            error = e instanceof Error ? e.message : "Invalid vault password";
         } finally {
             loading = false;
         }
     }
 
     function close() {
-        dispatch("close");
+        onclose();
     }
 </script>
 
 {#if open && note}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="modal-backdrop" on:click={close} role="dialog" aria-modal="true">
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="modal-card" on:click|stopPropagation>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="modal-backdrop" onclick={(e) => e.target === e.currentTarget && close()} role="dialog" aria-modal="true">
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="modal-card">
             <div class="modal-icon-row">
                 <div class="lock-icon-wrap">
                     <svg xmlns="http://www.w3.org/2000/svg" class="lock-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -54,15 +60,15 @@
                 <p class="modal-desc">Enter your vault password to decrypt <strong>{note.title || "Untitled"}</strong></p>
             </div>
 
-            <input type="password" class="cred-input" placeholder="Vault password" bind:value={credential} autocomplete="off" on:keydown={(e) => e.key === "Enter" && unlock()} />
+            <input type="password" class="cred-input" placeholder="Vault password" bind:value={credential} autocomplete="off" onkeydown={(e) => e.key === "Enter" && unlock()} />
 
             {#if error}
                 <p class="error-msg">{error}</p>
             {/if}
 
             <div class="modal-actions">
-                <button class="btn-cancel" on:click={close} type="button">Cancel</button>
-                <button class="btn-unlock" on:click={unlock} disabled={loading || !credential} type="button">
+                <button class="btn-cancel" onclick={close} type="button">Cancel</button>
+                <button class="btn-unlock" onclick={unlock} disabled={loading || !credential} type="button">
                     {loading ? "Unlocking…" : "Unlock"}
                 </button>
             </div>

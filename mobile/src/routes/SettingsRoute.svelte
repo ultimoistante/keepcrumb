@@ -6,16 +6,16 @@
     import ServerSetup from "$lib/components/ServerSetup.svelte";
 
     // Vault
-    let oldPassword = "";
-    let vaultPassword = "";
-    let vaultConfirm = "";
-    let vaultLoading = false;
-    let vaultError = "";
-    let vaultSuccess = "";
+    let oldPassword = $state("");
+    let vaultPassword = $state("");
+    let vaultConfirm = $state("");
+    let vaultLoading = $state(false);
+    let vaultError = $state("");
+    let vaultSuccess = $state("");
 
     // Server URL editing
-    let editingServer = false;
-    let serverUrl = "";
+    let editingServer = $state(false);
+    let serverUrl = $state("");
     getServerUrl().then((u) => {
         serverUrl = u ?? "";
     });
@@ -70,7 +70,7 @@
 </script>
 
 {#if editingServer}
-    <ServerSetup on:configured={handleServerConfigured} />
+    <ServerSetup onconfigured={handleServerConfigured} />
 {:else}
     <div class="settings-screen">
         <header class="settings-header">
@@ -106,17 +106,17 @@
                             <p class="row-desc">Light, dark, or follow system</p>
                         </div>
                         <div class="theme-toggle">
-                            <button class="theme-btn" class:active={$theme === "light"} on:click={() => theme.set("light")} type="button">
+                            <button class="theme-btn" class:active={$theme === "light"} onclick={() => theme.set("light")} type="button">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
                                 </svg>
                             </button>
-                            <button class="theme-btn" class:active={$theme === "dark"} on:click={() => theme.set("dark")} type="button">
+                            <button class="theme-btn" class:active={$theme === "dark"} onclick={() => theme.set("dark")} type="button">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
                                 </svg>
                             </button>
-                            <button class="theme-btn" class:active={$theme === "system"} on:click={() => theme.set("system")} type="button">
+                            <button class="theme-btn" class:active={$theme === "system"} onclick={() => theme.set("system")} type="button">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <rect x="3" y="4" width="18" height="12" rx="2" />
                                     <path d="M8 20h8M12 16v4" />
@@ -177,9 +177,9 @@
                         <div class="alert alert-success">{vaultSuccess}</div>
                     {/if}
 
-                    <button class="btn-primary" on:click={saveVault} disabled={vaultLoading || !vaultPassword || !vaultConfirm || ($currentUser?.has_vault && !oldPassword)} type="button">
+                    <button class="btn-primary" onclick={saveVault} disabled={vaultLoading || !vaultPassword || !vaultConfirm || ($currentUser?.has_vault && !oldPassword)} type="button">
                         {#if vaultLoading}
-                            <span class="spinner" />
+                            <span class="spinner"></span>
                         {/if}
                         {$currentUser?.has_vault ? "Change vault password" : "Set vault password"}
                     </button>
@@ -197,7 +197,7 @@
                             <p class="row-title">Server URL</p>
                             <p class="row-desc url-value">{serverUrl || "(not configured)"}</p>
                         </div>
-                        <button class="btn-ghost-sm" on:click={() => (editingServer = true)} type="button">Change</button>
+                        <button class="btn-ghost-sm" onclick={() => (editingServer = true)} type="button">Change</button>
                     </div>
                 </div>
             </section>

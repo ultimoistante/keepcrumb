@@ -11,11 +11,15 @@
     import { setup } from "$lib/api/client";
     import { appInitialized, allowSelfRegistration } from "$lib/stores/appState";
 
-    export let params: Record<string, string> = {};
+    interface Props {
+        children?: import('svelte').Snippet;
+    }
+
+    let { children }: Props = $props();
 
     const PUBLIC_ROUTES = ["/login", "/register"];
 
-    let setupChecked = false;
+    let setupChecked = $state(false);
 
     onMount(async () => {
         try {
@@ -30,7 +34,7 @@
     });
 
     // Route guard
-    $: {
+    $effect(() => {
         const path = $page.url.pathname;
         const isSetupRoute = path.startsWith("/setup");
         const isPublic = PUBLIC_ROUTES.some((r) => path.startsWith(r));
@@ -50,7 +54,7 @@
                 }
             }
         }
-    }
+    });
 </script>
 
 <Toaster theme={$resolvedTheme} position="bottom-right" toastOptions={{ classes: { toast: "!bg-popover !text-popover-foreground !border-border" } }} />
@@ -61,6 +65,6 @@
             <Spinner class="h-8 w-8 text-primary" />
         </div>
     {:else}
-        <slot />
+        {@render children?.()}
     {/if}
 </div>

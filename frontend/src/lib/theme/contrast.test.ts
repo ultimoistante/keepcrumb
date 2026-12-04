@@ -8,7 +8,7 @@ function tokens(selector: string): Record<string, string> {
     const start = css.indexOf(`\n    ${selector} {`);
     if (start < 0) throw new Error(`missing block ${selector}`);
     const body = css.slice(start, css.indexOf('}', start));
-    return Object.fromEntries([...body.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+    return Object.fromEntries([...body.matchAll(/--([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim().replace(/^hsl\((.*)\)$/, '$1')]));
 }
 
 function luminance(hsl: string): number {

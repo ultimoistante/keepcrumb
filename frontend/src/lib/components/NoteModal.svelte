@@ -1,9 +1,9 @@
 <script lang="ts">
+    import { untrack } from "svelte";
     import { sanitizeHtml } from "$lib/sanitize";
-    import Lock from "lucide-svelte/icons/lock";
-    import Pencil from "lucide-svelte/icons/pencil";
-    import TriangleAlert from "lucide-svelte/icons/triangle-alert";
-    import { createEventDispatcher } from "svelte";
+    import Lock from "@lucide/svelte/icons/lock";
+    import Pencil from "@lucide/svelte/icons/pencil";
+    import TriangleAlert from "@lucide/svelte/icons/triangle-alert";
     import { Button } from "$lib/components/ui/button";
     import * as Dialog from "$lib/components/ui/dialog";
     import { Input } from "$lib/components/ui/input";
@@ -20,70 +20,77 @@
     import RichEditor from "./RichEditor.svelte";
     import { attachments as attachmentsApi, type Attachment, type Note, type Tag } from "$lib/api/client";
 
-    export let note: Note | null = null; // null = create mode
-    export let open: boolean = false;
+    interface Props {
+        onclose: () => void;
+        onopenNote: (note: Note) => void;
+        note?: Note | null; // null = create mode
+        open?: boolean;
+    }
 
-    const dispatch = createEventDispatcher<{ close: void; openNote: Note }>();
+    let { note = null, open = false, onclose, onopenNote }: Props = $props();
+
 
     // Form state
-    let title = "";
-    let body = "";
-    let isSecret = false;
-    let color = "";
-    let credential = "";
-    let saving = false;
-    let error = "";
+    let title = $state("");
+    let body = $state("");
+    let isSecret = $state(false);
+    let color = $state("");
+    let credential = $state("");
+    let saving = $state(false);
+    let error = $state("");
 
     // Tags
-    let noteTags: Tag[] = [];
+    let noteTags: Tag[] = $state([]);
 
     // Attachments
-    let noteAttachments: Attachment[] = [];
-    let currentNoteId: string | null = null;
+    let noteAttachments: Attachment[] = $state([]);
+    let currentNoteId: string | null = $state(null);
 
     // View vs edit mode (only relevant for existing notes)
-    let editMode = false;
+    let editMode = $state(false);
 
     // Reset form when modal opens — tracked with a prev-value guard so that
     // reactive updates to `note` (e.g. store re-emissions) never reset editMode
     // while the modal is already open and the user may be editing.
-    let _prevOpen = false;
-    $: if (open !== _prevOpen) {
-        _prevOpen = open;
-        if (open) {
-            if (note) {
-                title = note.title;
-                body = note.body ?? "";
-                isSecret = note.is_secret;
-                color = note.color;
-                noteTags = [...(note.tags ?? [])];
-                editMode = false; // always start in view mode for existing notes
-                currentNoteId = note.id;
-                // Load attachments for this note
-                noteAttachments = [];
-                attachmentsApi
-                    .list(note.id)
-                    .then((a) => (noteAttachments = a))
-                    .catch(() => {});
-            } else {
-                title = "";
-                body = "";
-                isSecret = false;
-                color = "";
-                noteTags = [];
-                editMode = true; // create mode is always "edit"
-                currentNoteId = null;
-                noteAttachments = [];
-            }
-            credential = "";
-            error = "";
+    let _prevOpen = false; // plain: it only guards the effect below
+    $effect.pre(() => {
+        if (open !== _prevOpen) {
+            _prevOpen = open;
+            if (open) untrack(() => {
+                if (note) {
+                    title = note.title;
+                    body = note.body ?? "";
+                    isSecret = note.is_secret;
+                    color = note.color;
+                    noteTags = [...(note.tags ?? [])];
+                    editMode = false; // always start in view mode for existing notes
+                    currentNoteId = note.id;
+                    // Load attachments for this note
+                    noteAttachments = [];
+                    attachmentsApi
+                        .list(note.id)
+                        .then((a) => (noteAttachments = a))
+                        .catch(() => {});
+                } else {
+                    title = "";
+                    body = "";
+                    isSecret = false;
+                    color = "";
+                    noteTags = [];
+                    editMode = true; // create mode is always "edit"
+                    currentNoteId = null;
+                    noteAttachments = [];
+                }
+                credential = "";
+                error = "";
+            });
         }
-    }
+    });
 
-    $: hasVault = $currentUser?.has_vault ?? false;
+    let hasVault = $derived($currentUser?.has_vault ?? false);
 
     // Whether user is toggling the secret state compared to original
-    $: secretStateChanged = note ? isSecret !== note.is_secret : false;
+    let secretStateChanged = $derived(note ? isSecret !== note.is_secret : false);
 
     async function save() {
         error = "";
@@ -104,7 +111,7 @@
                     payload.credential = credential;
                 }
                 await notesStore.update(note.id, payload);
-                dispatch("close");
+                onclose();
             } else if (currentNoteId) {
                 // Auto-save already created the note (e.g. a file was attached before
                 // the user clicked Save). Update it with the final title, body, tags
@@ -124,7 +131,7 @@
                     payload.credential = credential;
                 }
                 await notesStore.update(currentNoteId, payload);
-                dispatch("close");
+                onclose();
             } else {
                 // Create new note
                 if (isSecret && !credential) {
@@ -141,7 +148,7 @@
                 });
                 // Expose the new note's id so pending file uploads can proceed
                 currentNoteId = created.id;
-                dispatch("close");
+                onclose();
             }
         } catch (e: unknown) {
             error = e instanceof Error ? e.message : "Failed to save note";
@@ -197,17 +204,17 @@
             event.preventDefault();
             const targetId = href.slice(6); // strip "#note-"
             const targetNote = $notesStore.find((n) => n.id === targetId);
-            if (targetNote) dispatch("openNote", targetNote);
+            if (targetNote) onopenNote(targetNote);
         }
     }
 
     function close() {
-        dispatch("close");
+        onclose();
     }
 </script>
 
-<Dialog.Root {open} onOpenChange={(next) => !next && close()} closeOnOutsideClick={!editMode}>
-    <Dialog.Content class="flex max-h-[94vh] w-[calc(100%-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-lg p-0">
+<Dialog.Root {open} onOpenChange={(next) => !next && close()}>
+    <Dialog.Content class="flex max-h-[94vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl" interactOutsideBehavior={editMode ? "ignore" : "close"}>
         <div class="flex items-center gap-2 border-b py-3 pl-4 pr-12">
             {#if editMode}
                 <Dialog.Title class="sr-only">{note ? "Edit note" : "New note"}</Dialog.Title>
@@ -215,7 +222,7 @@
             {:else}
                 <Dialog.Title class="line-clamp-2 min-w-0 flex-1 break-words py-1.5 text-xl leading-snug">{title || "Untitled"}</Dialog.Title>
                 {#if note}
-                    <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" title="Edit note" aria-label="Edit note" on:click={() => (editMode = true)}>
+                    <Button variant="ghost" size="icon" class="h-8 w-8 shrink-0" title="Edit note" aria-label="Edit note" onclick={() => (editMode = true)}>
                         <Pencil class="h-4 w-4" />
                     </Button>
                 {/if}
@@ -225,7 +232,7 @@
         <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
             {#if editMode}
                 <div class="shrink-0 overflow-hidden rounded-md border border-input">
-                    <RichEditor content={body} editable={true} placeholder="Write something…" noteId={currentNoteId} allNotes={$notesStore} attachments={noteAttachments} on:change={(e) => (body = e.detail)} on:autoSave={handleAutoSave} on:attachmentAdded={(e) => handleAttachmentAdded(e.detail)} on:attachmentDeleted={(e) => handleAttachmentDeleted(e.detail)} />
+                    <RichEditor content={body} editable={true} placeholder="Write something…" noteId={currentNoteId} allNotes={$notesStore} attachments={noteAttachments} onchange={(html) => (body = html)} onautoSave={handleAutoSave} onattachmentAdded={handleAttachmentAdded} onattachmentDeleted={handleAttachmentDeleted} />
                 </div>
 
                 <div class="grid gap-2">
@@ -235,7 +242,7 @@
 
                 <div class="grid gap-2">
                     <span class="text-sm font-medium">Tags</span>
-                    <TagPicker bind:selected={noteTags} on:error={(e) => (error = e.detail)} />
+                    <TagPicker bind:selected={noteTags} onerror={(message) => (error = message)} />
                 </div>
 
                 {#if !hasVault}
@@ -277,9 +284,9 @@
                     <p class="text-sm">This note is locked. Unlock it to view the content.</p>
                 </div>
             {:else}
-                <!-- svelte-ignore a11y-click-events-have-key-events -->
-                <!-- svelte-ignore a11y-no-static-element-interactions -->
-                <div class="prose prose-sm note-prose min-h-[120px] max-w-none break-words" on:click={handleViewClick}>
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div class="prose prose-sm note-prose min-h-[120px] max-w-none break-words" onclick={handleViewClick}>
                     {#if body}
                         {@html sanitizeHtml(body)}
                     {:else}
@@ -300,18 +307,18 @@
             {#if editMode}
                 <Button
                     variant="outline"
-                    on:click={() => {
+                    onclick={() => {
                         if (!note) return close();
                         editMode = false;
                         error = "";
                     }}>Cancel</Button
                 >
-                <Button on:click={save} disabled={saving || (!note && isSecret && (!hasVault || !credential)) || (secretStateChanged && !credential)}>
+                <Button onclick={save} disabled={saving || (!note && isSecret && (!hasVault || !credential)) || (secretStateChanged && !credential)}>
                     {#if saving}<Spinner class="mr-2" />{/if}
                     {note ? "Save changes" : "Create note"}
                 </Button>
             {:else}
-                <Button variant="outline" on:click={close}>Close</Button>
+                <Button variant="outline" onclick={close}>Close</Button>
             {/if}
         </div>
     </Dialog.Content>

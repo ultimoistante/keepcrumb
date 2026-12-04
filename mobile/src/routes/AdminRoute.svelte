@@ -4,35 +4,35 @@
     import { admin as adminApi, type User } from "$lib/api/client";
     import { currentUser } from "$lib/stores/auth";
 
-    let selfRegistration = false;
-    let srLoading = false;
-    let srError = "";
+    let selfRegistration = $state(false);
+    let srLoading = $state(false);
+    let srError = $state("");
 
-    let users: User[] = [];
-    let loading = true;
-    let error = "";
+    let users: User[] = $state([]);
+    let loading = $state(true);
+    let error = $state("");
 
     // Create form
-    let showCreate = false;
-    let createUsername = "";
-    let createEmail = "";
-    let createPassword = "";
-    let createIsAdmin = false;
-    let createError = "";
-    let createLoading = false;
+    let showCreate = $state(false);
+    let createUsername = $state("");
+    let createEmail = $state("");
+    let createPassword = $state("");
+    let createIsAdmin = $state(false);
+    let createError = $state("");
+    let createLoading = $state(false);
 
     // Edit modal
-    let editingUser: User | null = null;
-    let editUsername = "";
-    let editEmail = "";
-    let editPassword = "";
-    let editIsAdmin = false;
-    let editError = "";
-    let editLoading = false;
+    let editingUser: User | null = $state(null);
+    let editUsername = $state("");
+    let editEmail = $state("");
+    let editPassword = $state("");
+    let editIsAdmin = $state(false);
+    let editError = $state("");
+    let editLoading = $state(false);
 
     // Delete confirm
-    let deletingUser: User | null = null;
-    let deleteLoading = false;
+    let deletingUser: User | null = $state(null);
+    let deleteLoading = $state(false);
 
     function fmtDate(iso: string): string {
         const d = new Date(iso);
@@ -153,7 +153,7 @@
 <div class="admin-screen">
     <header class="admin-header">
         <h1 class="admin-title">Admin</h1>
-        <button class="fab-add" on:click={() => (showCreate = !showCreate)} type="button" title="Add user">
+        <button class="fab-add" onclick={() => (showCreate = !showCreate)} type="button" title="Add user">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                 <path d="M12 5v14M5 12h14" />
             </svg>
@@ -173,9 +173,9 @@
                 </div>
                 <label class="toggle-wrap">
                     {#if srLoading}
-                        <span class="spinner" />
+                        <span class="spinner"></span>
                     {/if}
-                    <input type="checkbox" class="toggle-checkbox" checked={selfRegistration} disabled={srLoading} on:change={toggleSelfRegistration} />
+                    <input type="checkbox" class="toggle-checkbox" checked={selfRegistration} disabled={srLoading} onchange={toggleSelfRegistration} />
                 </label>
             </div>
         </div>
@@ -185,7 +185,7 @@
             <div class="card">
                 <div class="card-header">
                     <h2 class="section-label">New User</h2>
-                    <button class="btn-ghost-sm" on:click={() => (showCreate = false)} type="button">Cancel</button>
+                    <button class="btn-ghost-sm" onclick={() => (showCreate = false)} type="button">Cancel</button>
                 </div>
                 <div class="card-body">
                     {#if createError}
@@ -207,8 +207,8 @@
                         <input type="checkbox" class="toggle-checkbox" bind:checked={createIsAdmin} />
                         <span class="field-label">Admin user</span>
                     </label>
-                    <button class="btn-primary" on:click={submitCreate} disabled={createLoading || !createUsername || !createEmail || !createPassword} type="button">
-                        {#if createLoading}<span class="spinner" />{/if}
+                    <button class="btn-primary" onclick={submitCreate} disabled={createLoading || !createUsername || !createEmail || !createPassword} type="button">
+                        {#if createLoading}<span class="spinner"></span>{/if}
                         Create user
                     </button>
                 </div>
@@ -218,7 +218,7 @@
         <!-- User list -->
         {#if loading}
             <div class="center-pad">
-                <span class="spinner spinner-lg" />
+                <span class="spinner spinner-lg"></span>
             </div>
         {:else if error}
             <div class="alert alert-error">{error}</div>
@@ -244,13 +244,13 @@
                         <p class="user-date">{fmtDate(u.created_at)}</p>
                     </div>
                     <div class="user-actions">
-                        <button class="icon-btn" on:click={() => openEdit(u)} title="Edit" type="button">
+                        <button class="icon-btn" onclick={() => openEdit(u)} title="Edit" type="button">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
                         </button>
-                        <button class="icon-btn icon-btn-danger" on:click={() => (deletingUser = u)} title="Delete" disabled={u.id === $currentUser?.id} type="button">
+                        <button class="icon-btn icon-btn-danger" onclick={() => (deletingUser = u)} title="Delete" disabled={u.id === $currentUser?.id} type="button">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
                             </svg>
@@ -264,11 +264,11 @@
 
 <!-- Edit user bottom sheet -->
 {#if editingUser}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="sheet-backdrop" on:click={() => (editingUser = null)} />
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="sheet-backdrop" onclick={() => (editingUser = null)}></div>
     <div class="sheet">
-        <div class="sheet-pill" />
+        <div class="sheet-pill"></div>
         <h3 class="sheet-title">Edit User — {editingUser.username}</h3>
         {#if editError}
             <div class="alert alert-error">{editError}</div>
@@ -290,9 +290,9 @@
             <span class="field-label">Admin user</span>
         </label>
         <div class="sheet-footer">
-            <button class="btn-ghost" on:click={() => (editingUser = null)} type="button">Cancel</button>
-            <button class="btn-primary" on:click={submitEdit} disabled={editLoading} type="button">
-                {#if editLoading}<span class="spinner" />{/if}
+            <button class="btn-ghost" onclick={() => (editingUser = null)} type="button">Cancel</button>
+            <button class="btn-primary" onclick={submitEdit} disabled={editLoading} type="button">
+                {#if editLoading}<span class="spinner"></span>{/if}
                 Save changes
             </button>
         </div>
@@ -301,19 +301,19 @@
 
 <!-- Delete confirm bottom sheet -->
 {#if deletingUser}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="sheet-backdrop" on:click={() => (deletingUser = null)} />
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="sheet-backdrop" onclick={() => (deletingUser = null)}></div>
     <div class="sheet">
-        <div class="sheet-pill" />
+        <div class="sheet-pill"></div>
         <h3 class="sheet-title sheet-title-danger">Delete User</h3>
         <p class="body-text">
             Are you sure you want to delete <strong>{deletingUser.username}</strong>? All their notes and attachments will be permanently removed.
         </p>
         <div class="sheet-footer">
-            <button class="btn-ghost" on:click={() => (deletingUser = null)} type="button">Cancel</button>
-            <button class="btn-danger" on:click={confirmDelete} disabled={deleteLoading} type="button">
-                {#if deleteLoading}<span class="spinner" />{/if}
+            <button class="btn-ghost" onclick={() => (deletingUser = null)} type="button">Cancel</button>
+            <button class="btn-danger" onclick={confirmDelete} disabled={deleteLoading} type="button">
+                {#if deleteLoading}<span class="spinner"></span>{/if}
                 Delete
             </button>
         </div>

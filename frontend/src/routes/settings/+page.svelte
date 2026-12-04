@@ -12,7 +12,7 @@
 
 <AppShell title="Settings">
     <div class="mx-auto grid max-w-2xl gap-4">
-        <Card.Root class="flex items-center gap-3 p-4">
+        <Card.Root class="flex-row items-center gap-3 p-4 text-base">
             <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary font-semibold text-primary-foreground">
                 {$currentUser?.username?.[0]?.toUpperCase() ?? "?"}
             </span>

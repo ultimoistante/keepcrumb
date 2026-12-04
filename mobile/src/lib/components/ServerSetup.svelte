@@ -1,17 +1,21 @@
 <script lang="ts">
     import { validateServerUrl } from "$lib/serverUrl";
-    import { createEventDispatcher } from "svelte";
     import { getServerUrl, setServerUrl } from "$lib/serverConfig";
     import { clearStoredRefreshToken, setAccessToken } from "$lib/api/client";
 
-    const dispatch = createEventDispatcher<{ configured: void }>();
 
-    let url = "";
-    let testing = false;
-    let testResult: "ok" | "error" | null = null;
-    let testMessage = "";
-    let saving = false;
-    let error = "";
+    interface Props {
+        onconfigured: () => void;
+    }
+
+    let { onconfigured }: Props = $props();
+
+    let url = $state("");
+    let testing = $state(false);
+    let testResult: "ok" | "error" | null = $state(null);
+    let testMessage = $state("");
+    let saving = $state(false);
+    let error = $state("");
 
     function normalizeUrl(raw: string): string {
         let u = raw.trim().replace(/\/+$/, "");
@@ -72,7 +76,7 @@
         }
         await setServerUrl(base);
         saving = false;
-        dispatch("configured");
+        onconfigured();
     }
 </script>
 
@@ -84,7 +88,7 @@
 
         <div class="field">
             <label for="server-url" class="field-label">Server URL</label>
-            <input id="server-url" type="url" class="field-input" placeholder="https://your-server.example.com" bind:value={url} autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" on:keydown={(e) => e.key === "Enter" && testConnection()} />
+            <input id="server-url" type="url" class="field-input" placeholder="https://your-server.example.com" bind:value={url} autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url" onkeydown={(e) => e.key === "Enter" && testConnection()} />
         </div>
 
         {#if error}
@@ -98,11 +102,11 @@
         {/if}
 
         <div class="actions">
-            <button class="btn btn-secondary" on:click={testConnection} disabled={testing || !url.trim()}>
+            <button class="btn btn-secondary" onclick={testConnection} disabled={testing || !url.trim()}>
                 {testing ? "Testing…" : "Test Connection"}
             </button>
             {#if testResult === "ok"}
-                <button class="btn btn-primary" on:click={save} disabled={saving}>
+                <button class="btn btn-primary" onclick={save} disabled={saving}>
                     {saving ? "Connecting…" : "Connect →"}
                 </button>
             {/if}

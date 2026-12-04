@@ -1,12 +1,10 @@
-import { svelte, vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 
 export default defineConfig({
     plugins: [
-        svelte({
-            preprocess: vitePreprocess()
-        }),
+        svelte(),
         {
             // The backend URL is chosen at runtime, so connect-src cannot list it.
             // HTTPS everywhere in release builds; plain HTTP only in dev builds.

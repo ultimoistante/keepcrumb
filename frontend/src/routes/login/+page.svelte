@@ -8,12 +8,10 @@
     import { goto } from "$app/navigation";
     import { allowSelfRegistration } from "$lib/stores/appState";
 
-    export let params: Record<string, string> = {};
-
-    let usernameOrEmail = "";
-    let password = "";
-    let loading = false;
-    let error = "";
+    let usernameOrEmail = $state("");
+    let password = $state("");
+    let loading = $state(false);
+    let error = $state("");
 
     async function submit() {
         error = "";
@@ -34,7 +32,7 @@
 </svelte:head>
 
 <AuthCard title="Sign in" description="Sign in to your account">
-    <form class="grid gap-4" on:submit|preventDefault={submit}>
+    <form class="grid gap-4" onsubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field id="login-username" label="Username or email" autocomplete="username" required bind:value={usernameOrEmail} />
         <Field id="login-password" label="Password" type="password" autocomplete="current-password" required bind:value={password} />
         {#if error}<FormMessage>{error}</FormMessage>{/if}

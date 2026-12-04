@@ -1,27 +1,31 @@
 <script lang="ts">
-    import Download from "lucide-svelte/icons/download";
-    import File from "lucide-svelte/icons/file";
-    import FileAudio from "lucide-svelte/icons/file-audio";
-    import FileImage from "lucide-svelte/icons/file-image";
-    import FileText from "lucide-svelte/icons/file-text";
-    import FileVideo from "lucide-svelte/icons/file-video";
-    import X from "lucide-svelte/icons/x";
-    import { createEventDispatcher, onDestroy } from "svelte";
+    import Download from "@lucide/svelte/icons/download";
+    import File from "@lucide/svelte/icons/file";
+    import FileAudio from "@lucide/svelte/icons/file-audio";
+    import FileImage from "@lucide/svelte/icons/file-image";
+    import FileText from "@lucide/svelte/icons/file-text";
+    import FileVideo from "@lucide/svelte/icons/file-video";
+    import X from "@lucide/svelte/icons/x";
+    import { onDestroy } from "svelte";
     import { toast } from "svelte-sonner";
     import { Button, buttonVariants } from "$lib/components/ui/button";
     import * as Dialog from "$lib/components/ui/dialog";
     import { attachments as attachmentsApi, type Attachment } from "$lib/api/client";
     import Spinner from "../app/Spinner.svelte";
 
-    export let attachments: Attachment[] = [];
-    export let removable = false;
+    interface Props {
+        ondeleted?: (id: string) => void;
+        attachments?: Attachment[];
+        removable?: boolean;
+    }
 
-    const dispatch = createEventDispatcher<{ deleted: string }>();
+    let { attachments = [], removable = false, ondeleted }: Props = $props();
+
 
     // Media previews need an authenticated fetch turned into an object URL.
-    let blobUrls: Record<string, string> = {};
+    let blobUrls: Record<string, string> = $state({});
     const requested = new Set<string>();
-    let preview: Attachment | null = null;
+    let preview: Attachment | null = $state(null);
     let destroyed = false;
 
     const isMedia = (a: Attachment) => a.mime_type.startsWith("audio/") || a.mime_type.startsWith("image/");
@@ -37,7 +41,9 @@
         }
     }
 
-    $: attachments.filter((a) => isMedia(a) && !requested.has(a.id)).forEach((a) => load(a.id));
+    $effect(() => {
+        attachments.filter((a) => isMedia(a) && !requested.has(a.id)).forEach((a) => load(a.id));
+    });
 
     onDestroy(() => {
         destroyed = true;
@@ -66,7 +72,7 @@
                 const { [id]: _, ...rest } = blobUrls;
                 blobUrls = rest;
             }
-            dispatch("deleted", id);
+            ondeleted?.(id);
         } catch (e) {
             toast.error("Delete failed: " + (e instanceof Error ? e.message : "unknown error"));
         }
@@ -77,13 +83,14 @@
     <div class="grid gap-2">
         <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attachments</p>
         {#each attachments as att (att.id)}
+            {@const Icon = icon(att.mime_type)}
             <div class="grid gap-2 rounded-md border p-2 text-sm">
                 <div class="flex min-w-0 items-center gap-2">
-                    <svelte:component this={icon(att.mime_type)} class="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <button type="button" class="min-w-0 flex-1 truncate text-left font-medium hover:underline" on:click={() => attachmentsApi.download(att)}>{att.original_name}</button>
+                    <Icon class="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <button type="button" class="min-w-0 flex-1 truncate text-left font-medium hover:underline" onclick={() => attachmentsApi.download(att)}>{att.original_name}</button>
                     <span class="shrink-0 text-xs text-muted-foreground">{formatSize(att.size)}</span>
                     {#if removable}
-                        <Button variant="ghost" size="icon" class="h-7 w-7 shrink-0 hover:text-destructive" aria-label="Delete attachment" title="Delete attachment" on:click={() => remove(att.id)}>
+                        <Button variant="ghost" size="icon" class="h-7 w-7 shrink-0 hover:text-destructive" aria-label="Delete attachment" title="Delete attachment" onclick={() => remove(att.id)}>
                             <X class="h-4 w-4" />
                         </Button>
                     {/if}
@@ -92,12 +99,12 @@
                     {#if !blobUrls[att.id]}
                         <p class="flex items-center gap-2 text-xs text-muted-foreground"><Spinner class="h-3 w-3" />Loading preview…</p>
                     {:else if att.mime_type.startsWith("image/")}
-                        <button type="button" class="justify-self-start" aria-label={`Preview ${att.original_name}`} on:click={() => (preview = att)}>
+                        <button type="button" class="justify-self-start" aria-label={`Preview ${att.original_name}`} onclick={() => (preview = att)}>
                             <img src={blobUrls[att.id]} alt={att.original_name} class="max-h-28 rounded object-cover transition-opacity hover:opacity-80" />
                         </button>
                     {:else}
-                        <!-- svelte-ignore a11y-media-has-caption -->
-                        <audio controls class="w-full" src={blobUrls[att.id]} />
+                        <!-- svelte-ignore a11y_media_has_caption -->
+                        <audio controls class="w-full" src={blobUrls[att.id]}></audio>
                     {/if}
                 {/if}
             </div>
@@ -106,7 +113,7 @@
 {/if}
 
 <Dialog.Root open={preview !== null} onOpenChange={(next) => !next && (preview = null)}>
-    <Dialog.Content class="flex max-h-[94vh] w-auto max-w-[94vw] flex-col items-center rounded-lg p-4 pt-12">
+    <Dialog.Content class="flex max-h-[94vh] w-auto max-w-[94vw] flex-col items-center p-4 pt-14 sm:max-w-[94vw]">
         <Dialog.Title class="sr-only">{preview?.original_name ?? "Image preview"}</Dialog.Title>
         {#if preview && blobUrls[preview.id]}
             <img src={blobUrls[preview.id]} alt={preview.original_name} class="max-h-[72vh] max-w-full rounded-md object-contain" />

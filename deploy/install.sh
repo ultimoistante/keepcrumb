@@ -58,8 +58,8 @@ else
     apk add --no-cache ca-certificates curl gcc musl-dev nodejs npm openrc logrotate
 fi
 
-node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' \
-    || die "Node.js 18 or newer is required, found $(node -v)"
+node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' \
+    || die "Node.js 20 or newer is required (Debian 13, Alpine 3.20 or newer), found $(node -v)"
 
 WORK=$(mktemp -d /var/tmp/keepcrumb-build.XXXXXX)
 trap 'rm -rf "$WORK"' EXIT
@@ -107,8 +107,7 @@ cp "$SRC"/backend/*.go "$SRC"/backend/go.mod "$SRC"/backend/go.sum "$WORK/backen
 for d in config database handlers internal middleware models server utils vault; do
     cp -R "$SRC/backend/$d" "$WORK/backend/"
 done
-for f in src static package.json package-lock.json svelte.config.js vite.config.ts \
-    tailwind.config.js postcss.config.js tsconfig.json; do
+for f in src static package.json package-lock.json svelte.config.js vite.config.ts tsconfig.json; do
     cp -R "$SRC/frontend/$f" "$WORK/frontend/"
 done
 

@@ -1,8 +1,8 @@
 <script lang="ts">
-    import Ellipsis from "lucide-svelte/icons/ellipsis";
-    import LogOut from "lucide-svelte/icons/log-out";
-    import Settings from "lucide-svelte/icons/settings";
-    import Users from "lucide-svelte/icons/users";
+    import Ellipsis from "@lucide/svelte/icons/ellipsis";
+    import LogOut from "@lucide/svelte/icons/log-out";
+    import Settings from "@lucide/svelte/icons/settings";
+    import Users from "@lucide/svelte/icons/users";
     import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
     import { signOut } from "$lib/session";
     import { currentUser } from "$lib/stores/auth";
@@ -19,11 +19,19 @@
     <DropdownMenu.Content class="z-[60] w-56" side="top" align="start">
         <DropdownMenu.Label class="truncate">{$currentUser?.email ?? $currentUser?.username ?? ""}</DropdownMenu.Label>
         <DropdownMenu.Separator />
-        <DropdownMenu.Item href="/settings"><Settings class="mr-2 h-4 w-4" />Settings</DropdownMenu.Item>
+        <DropdownMenu.Item>
+            {#snippet child({ props })}
+                <a href="/settings" {...props}><Settings class="h-4 w-4" />Settings</a>
+            {/snippet}
+        </DropdownMenu.Item>
         {#if $currentUser?.is_admin}
-            <DropdownMenu.Item href="/admin"><Users class="mr-2 h-4 w-4" />Users</DropdownMenu.Item>
+            <DropdownMenu.Item>
+            {#snippet child({ props })}
+                <a href="/admin" {...props}><Users class="h-4 w-4" />Users</a>
+            {/snippet}
+        </DropdownMenu.Item>
         {/if}
         <DropdownMenu.Separator />
-        <DropdownMenu.Item on:click={signOut}><LogOut class="mr-2 h-4 w-4" />Sign out</DropdownMenu.Item>
+        <DropdownMenu.Item onSelect={signOut}><LogOut class="h-4 w-4" />Sign out</DropdownMenu.Item>
     </DropdownMenu.Content>
 </DropdownMenu.Root>

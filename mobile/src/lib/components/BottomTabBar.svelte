@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { location, push } from "svelte-spa-router";
+    import { router, push } from "svelte-spa-router";
     import { currentUser } from "$lib/stores/auth";
 
     const tabs = [
@@ -7,9 +7,9 @@
         { path: "/settings", label: "Settings" },
     ] as const;
 
-    $: adminTab = $currentUser?.is_admin ? [{ path: "/admin", label: "Admin" } as const] : [];
+    let adminTab = $derived($currentUser?.is_admin ? [{ path: "/admin", label: "Admin" } as const] : []);
 
-    $: allTabs = [...tabs, ...adminTab];
+    let allTabs = $derived([...tabs, ...adminTab]);
 
     function navigate(path: string) {
         push(path);
@@ -18,7 +18,7 @@
 
 <nav class="bottom-tab-bar">
     {#each allTabs as tab}
-        <button class="tab-btn" class:active={$location === tab.path} on:click={() => navigate(tab.path)} aria-label={tab.label}>
+        <button class="tab-btn" class:active={router.location === tab.path} onclick={() => navigate(tab.path)} aria-label={tab.label}>
             <span class="tab-icon">
                 {#if tab.path === "/"}
                     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

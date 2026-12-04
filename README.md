@@ -1,6 +1,6 @@
 ![image info](./images/logo_big.svg)
 
-A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteKit + Tailwind** web frontend, and a **Capacitor + Svelte** mobile app for Android and iOS.
+A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteKit (Svelte 5) + Tailwind** web frontend, and a **Capacitor + Svelte 5** mobile app for Android and iOS.
 
 ---
 
@@ -75,7 +75,7 @@ keepcrumb/
 |------|---------|-------|
 | Go | ≥ 1.21 | the version in `backend/go.mod` is downloaded automatically if yours is older |
 | GCC and libc headers | any recent | needed by `go-sqlite3` (CGO) |
-| Node.js and npm | ≥ 18 | |
+| Node.js and npm | ≥ 20 | |
 | openssl, curl | any | used by the development scripts |
 
 ### First run
@@ -140,7 +140,7 @@ browser / mobile app ──HTTPS──▶ reverse proxy ──HTTP──▶ keep
 
 - A Debian or Alpine system and root access.
 - Network access during installation: distribution packages, Go modules, npm packages and, if the distribution's Go is older than 1.21, a Go toolchain from `dl.google.com`. If it is between 1.21 and the version in `go.mod`, Go downloads the required toolchain itself.
-- Node.js ≥ 18 from the distribution (installed by the script).
+- Node.js ≥ 20 from the distribution (installed by the script): Debian 13 or Alpine 3.20 and newer. On Debian 12, which ships Node.js 18, install Node.js 20 or newer yourself before running the script.
 - Enough memory and disk to compile Go and the web frontend. If the build is killed on a small machine, add swap.
 - A domain name and a reverse proxy with a TLS certificate.
 
@@ -396,7 +396,7 @@ The mobile app is a self-contained Capacitor + Svelte SPA located in `mobile/`. 
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Node.js | ≥ 18 | |
+| Node.js | ≥ 20 | |
 | npm | ≥ 9 | |
 | Java (JDK) | 17 or 21 | Android builds |
 | Android Studio | latest stable | Android SDK, emulator |

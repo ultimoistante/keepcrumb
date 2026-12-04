@@ -4,14 +4,14 @@
     import { authStore } from "$lib/stores/auth";
     import { appInitialized } from "$lib/stores/appState";
 
-    let username = "admin";
-    let setupToken = "";
-    let email = "";
-    let password = "";
-    let confirmPassword = "";
-    let allowSelfReg = true;
-    let loading = false;
-    let error = "";
+    let username = $state("admin");
+    let setupToken = $state("");
+    let email = $state("");
+    let password = $state("");
+    let confirmPassword = $state("");
+    let allowSelfReg = $state(true);
+    let loading = $state(false);
+    let error = $state("");
 
     async function initialize() {
         error = "";
@@ -56,7 +56,7 @@
             <p class="setup-description">Create the administrator account to get started.</p>
         </div>
 
-        <form on:submit|preventDefault={initialize} class="setup-form">
+        <form onsubmit={(e) => { e.preventDefault(); initialize(); }} class="setup-form">
             <div class="field">
                 <label for="s-token" class="field-label">Setup token</label>
                 <input id="s-token" type="text" class="field-input" placeholder="From the server log" bind:value={setupToken} autocomplete="off" autocapitalize="none" required />

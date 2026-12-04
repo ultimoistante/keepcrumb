@@ -1,5 +1,5 @@
 <script lang="ts">
-    import UserPlus from "lucide-svelte/icons/user-plus";
+    import UserPlus from "@lucide/svelte/icons/user-plus";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
     import { goto } from "$app/navigation";
@@ -17,20 +17,20 @@
     import { admin as adminApi, type User } from "$lib/api/client";
     import { currentUser } from "$lib/stores/auth";
 
-    let selfRegistration = false;
-    let srLoading = false;
-    let srError = "";
+    let selfRegistration = $state(false);
+    let srLoading = $state(false);
+    let srError = $state("");
 
-    let users: User[] = [];
-    let loading = true;
-    let error = "";
+    let users: User[] = $state([]);
+    let loading = $state(true);
+    let error = $state("");
 
-    let dialogOpen = false;
-    let editingUser: User | null = null;
+    let dialogOpen = $state(false);
+    let editingUser: User | null = $state(null);
 
-    let deletingUser: User | null = null;
-    let deleteLoading = false;
-    let deleteError = "";
+    let deletingUser: User | null = $state(null);
+    let deleteLoading = $state(false);
+    let deleteError = $state("");
 
     function fmtDate(iso: string): string {
         return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -121,7 +121,7 @@
 
 <AppShell title="Users">
     <div class="mx-auto grid max-w-4xl gap-4">
-        <Card.Root class="flex items-center justify-between gap-4 p-4">
+        <Card.Root class="flex-row items-center justify-between gap-4 p-4">
             <div>
                 <label for="self-registration" class="text-sm font-semibold">Allow self-registration</label>
                 <p class="mt-0.5 text-sm text-muted-foreground">When enabled, anyone can create an account on the login page.</p>
@@ -131,7 +131,7 @@
         </Card.Root>
 
         <div class="flex justify-end">
-            <Button on:click={() => openDialog(null)}><UserPlus class="mr-2 h-4 w-4" />Add user</Button>
+            <Button onclick={() => openDialog(null)}><UserPlus class="mr-2 h-4 w-4" />Add user</Button>
         </div>
 
         {#if loading}
@@ -141,7 +141,7 @@
         {:else if users.length === 0}
             <p class="p-10 text-center text-sm text-muted-foreground">No users found.</p>
         {:else}
-            <Card.Root class="hidden md:block">
+            <Card.Root class="hidden py-0 md:flex">
                 <Table.Root>
                     <Table.Header>
                         <Table.Row>
@@ -162,7 +162,7 @@
                                 <Table.Cell class="break-all">{u.email}</Table.Cell>
                                 <Table.Cell><Badge variant={u.is_admin ? "default" : "secondary"}>{u.is_admin ? "Admin" : "User"}</Badge></Table.Cell>
                                 <Table.Cell class="whitespace-nowrap text-muted-foreground">{fmtDate(u.created_at)}</Table.Cell>
-                                <Table.Cell><UserActions username={u.username} isSelf={u.id === $currentUser?.id} on:edit={() => openDialog(u)} on:delete={() => askDelete(u)} /></Table.Cell>
+                                <Table.Cell><UserActions username={u.username} isSelf={u.id === $currentUser?.id} onedit={() => openDialog(u)} ondelete={() => askDelete(u)} /></Table.Cell>
                             </Table.Row>
                         {/each}
                     </Table.Body>
@@ -172,7 +172,7 @@
             <ul class="grid gap-3 md:hidden">
                 {#each users as u (u.id)}
                     <li>
-                        <Card.Root class="flex items-start gap-2 p-4">
+                        <Card.Root class="flex-row items-start gap-2 p-4">
                             <div class="grid min-w-0 flex-1 gap-1">
                                 <p class="truncate font-semibold">{u.username}</p>
                                 <p class="truncate text-sm text-muted-foreground">{u.email}</p>
@@ -182,7 +182,7 @@
                                     <span>{fmtDate(u.created_at)}</span>
                                 </p>
                             </div>
-                            <UserActions username={u.username} isSelf={u.id === $currentUser?.id} on:edit={() => openDialog(u)} on:delete={() => askDelete(u)} />
+                            <UserActions username={u.username} isSelf={u.id === $currentUser?.id} onedit={() => openDialog(u)} ondelete={() => askDelete(u)} />
                         </Card.Root>
                     </li>
                 {/each}
@@ -191,7 +191,7 @@
     </div>
 </AppShell>
 
-<UserDialog open={dialogOpen} user={editingUser} on:close={() => (dialogOpen = false)} on:saved={(e) => saved(e.detail)} />
+<UserDialog open={dialogOpen} user={editingUser} onclose={() => (dialogOpen = false)} onsaved={saved} />
 <ConfirmDialog
     open={deletingUser !== null}
     title="Delete user?"
@@ -199,6 +199,6 @@
     confirmLabel="Delete user"
     busy={deleteLoading}
     error={deleteError}
-    on:confirm={confirmDelete}
-    on:cancel={() => (deletingUser = null)}
+    onconfirm={confirmDelete}
+    oncancel={() => (deletingUser = null)}
 />

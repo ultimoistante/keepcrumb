@@ -7,13 +7,13 @@
     import { auth as authApi } from "$lib/api/client";
     import { goto } from "$app/navigation";
 
-    let username = "";
-    let email = "";
-    let password = "";
-    let confirmPassword = "";
-    let loading = false;
-    let error = "";
-    let success = false;
+    let username = $state("");
+    let email = $state("");
+    let password = $state("");
+    let confirmPassword = $state("");
+    let loading = $state(false);
+    let error = $state("");
+    let success = $state(false);
 
     async function submit() {
         error = "";
@@ -42,7 +42,7 @@
     {#if success}
         <FormMessage tone="success">Account created! Redirecting to login…</FormMessage>
     {:else}
-        <form class="grid gap-4" on:submit|preventDefault={submit}>
+        <form class="grid gap-4" onsubmit={(e) => { e.preventDefault(); submit(); }}>
             <Field id="register-username" label="Username" autocomplete="username" required bind:value={username} />
             <Field id="register-email" label="Email" type="email" autocomplete="email" required bind:value={email} />
             <Field id="register-password" label="Password" type="password" placeholder="Min. 8 characters" autocomplete="new-password" required bind:value={password} />
