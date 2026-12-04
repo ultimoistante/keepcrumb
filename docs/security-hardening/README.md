@@ -23,6 +23,24 @@ Ogni fase produce software funzionante e testato, e si può rilasciare da sola. 
 | 5 | [fase-5-frontend-mobile.md](fase-5-frontend-mobile.md) | `npm audit fix`, DOMPurify, escape del titolo nei riferimenti, download autenticato, secure storage su mobile, config Capacitor, CSP, avviso sugli allegati delle note segrete | Critica 5, 6 · Alta 9, 11 · bug download |
 | 6 | [fase-6-ottimizzazioni.md](fase-6-ottimizzazioni.md) | Pool SQLite con letture concorrenti, indici, query della lista senza `GROUP BY` | Ottimizzazioni |
 
+## Stato (2026-12-04)
+
+Fasi 1–6 eseguite (branch `hardening/fase-1` … `fase-6`, poi `fix/post-hardening`, in catena).
+
+Correzioni aggiunte durante l'esecuzione:
+- password di login oltre 72 byte rifiutata con 422 (limite di bcrypt);
+- ultimo admin protetto in transazione, anche in cancellazione;
+- l'aggiornamento di soli metadati non riscrive il body cifrato (evitava di annullare una migrazione del vault concorrente);
+- togliendo il flag segreto si conserva la modifica inviata (un body vuoto viene ignorato);
+- l'auto-save non salva in chiaro il body di una nota marcata segreta;
+- mobile: registrazione e cambio server riparati; cambiando server la sessione viene scartata;
+- errori di `svelte-check` azzerati.
+
+Follow-up aperti:
+- `npm audit` sulle sole dipendenze di sviluppo segnala ancora vulnerabilità che richiedono cambi di major (Vite, SvelteKit, Vitest, Svelte); quelle di produzione sono a 0;
+- prove manuali su emulatore/dispositivo Android e iOS non eseguite;
+- upgrade del vault legacy da provare con le credenziali reali, su una copia del DB.
+
 ## Decisioni di progetto
 
 1. **Vault v2 (envelope encryption).** Una chiave dati casuale (DEK, 32 byte) cifra i body delle note segrete. La DEK è salvata due volte, cifrata con una KEK per ogni credenziale (PIN e/o password). KEK = `HMAC-SHA256(VAULT_PEPPER, Argon2id(credenziale, salt))`.
