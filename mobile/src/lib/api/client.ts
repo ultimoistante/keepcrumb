@@ -2,10 +2,11 @@
 // Key differences from the web client:
 //   - Base URL is read at runtime from Capacitor Preferences (no proxy)
 //   - X-Client-Type: capacitor header sent on login/refresh
-//   - Refresh token stored in Preferences instead of httpOnly cookie
+//   - Refresh token stored in the platform keystore instead of httpOnly cookie
 
 import { Preferences } from '@capacitor/preferences';
 import { getServerUrl } from '$lib/serverConfig';
+import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 
 export interface User {
     id: string;
@@ -76,15 +77,25 @@ export function getAccessToken(): string | null {
 }
 
 export async function storeRefreshToken(token: string): Promise<void> {
-    await Preferences.set({ key: REFRESH_TOKEN_KEY, value: token });
+    await SecureStorage.set(REFRESH_TOKEN_KEY, token);
 }
 
 export async function getStoredRefreshToken(): Promise<string | null> {
-    const { value } = await Preferences.get({ key: REFRESH_TOKEN_KEY });
-    return value;
+    const value = await SecureStorage.get(REFRESH_TOKEN_KEY);
+    if (typeof value === 'string' && value) return value;
+
+    // One-time migration from the old plaintext Preferences storage.
+    const { value: legacy } = await Preferences.get({ key: REFRESH_TOKEN_KEY });
+    if (legacy) {
+        await SecureStorage.set(REFRESH_TOKEN_KEY, legacy);
+        await Preferences.remove({ key: REFRESH_TOKEN_KEY });
+        return legacy;
+    }
+    return null;
 }
 
 export async function clearStoredRefreshToken(): Promise<void> {
+    await SecureStorage.remove(REFRESH_TOKEN_KEY);
     await Preferences.remove({ key: REFRESH_TOKEN_KEY });
 }
 

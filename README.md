@@ -13,7 +13,7 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 - **Note references** — insert links to other notes via the bottom bar picker
 - **Multi-user** — single SQLite database with per-user data isolation
 - **Admin user management** — admin users can create, edit and delete accounts from the admin page (useful when self-registration is disabled)
-- **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; mobile client uses refresh token stored in device secure storage instead of httpOnly cookie
+- **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; mobile client uses refresh token stored in the platform keystore (iOS Keychain / Android Keystore) instead of httpOnly cookie
 - **Pinning, search, color labels, tags**
 - **Note cards** — show last-modified timestamp, attachment count badge, secret/pinned badges
 - **Light / dark theme** with system preference detection
@@ -221,7 +221,7 @@ On first launch the app shows a **Server Setup** screen where the user enters th
 
 ### Mobile-specific auth flow
 
-When the `X-Client-Type: capacitor` header is present, the backend returns the refresh token in the JSON response body (instead of an httpOnly cookie). The mobile client stores it in `@capacitor/preferences` and sends it as a body field on `/api/auth/refresh` calls — no cookie dependency.
+When the `X-Client-Type: capacitor` header is present, the backend returns the refresh token in the JSON response body (instead of an httpOnly cookie). The mobile client stores it in the platform keystore (iOS Keychain / Android Keystore) and sends it as a body field on `/api/auth/refresh` calls — no cookie dependency.
 
 ---
 
