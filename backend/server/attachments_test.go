@@ -3,6 +3,7 @@ package server_test
 import (
 	"bytes"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"testing"
@@ -59,4 +60,63 @@ func TestUploadToForeignNoteIs404(t *testing.T) {
 	bob := env.CreateUser(admin, "bob")
 	note := env.CreateNote(admin, "admin's")
 	env.ExpectStatus(env.Upload(bob, note, "x.txt", "text/plain", []byte("x")), http.StatusNotFound)
+}
+
+func uploadOne(t *testing.T, env *testenv.Env, s testenv.Session, name, ct string, data []byte) attResp {
+	t.Helper()
+	note := env.CreateNote(s, "n")
+	resp := env.Upload(s, note, name, ct, data)
+	env.ExpectStatus(resp, http.StatusCreated)
+	return testenv.Decode[attResp](t, resp)
+}
+
+func TestServeSupportsRange(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	att := uploadOne(t, env, s, "a.mp3", "audio/mpeg", []byte("0123456789"))
+
+	resp := env.Do("GET", "/api/attachments/"+att.ID+"/content", nil,
+		testenv.WithToken(s.AccessToken), testenv.WithHeader("Range", "bytes=2-5"))
+	env.ExpectStatus(resp, http.StatusPartialContent)
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != "2345" {
+		t.Fatalf("range body=%q", body)
+	}
+	if ct := resp.Header.Get("Content-Type"); ct != "audio/mpeg" {
+		t.Fatalf("content-type=%q", ct)
+	}
+}
+
+func TestServeNeutralisesActiveContentTypes(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	for _, ct := range []string{"image/svg+xml", "text/html", "application/javascript"} {
+		att := uploadOne(t, env, s, "x", ct, []byte("<script>alert(1)</script>"))
+		resp := env.Do("GET", "/api/attachments/"+att.ID+"/content", nil, testenv.WithToken(s.AccessToken))
+		if got := resp.Header.Get("Content-Type"); got != "application/octet-stream" {
+			t.Errorf("%s served as %q", ct, got)
+		}
+	}
+}
+
+func TestServeContentDispositionIsEscaped(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	name := `evil"; filename="x.html.txt`
+	att := uploadOne(t, env, s, name, "text/plain", []byte("x"))
+
+	resp := env.Do("GET", "/api/attachments/"+att.ID+"/content", nil, testenv.WithToken(s.AccessToken))
+	disp, params, err := mime.ParseMediaType(resp.Header.Get("Content-Disposition"))
+	if err != nil || disp != "attachment" || params["filename"] != name {
+		t.Fatalf("disp=%q params=%v err=%v", disp, params, err)
+	}
+}
+
+func TestForeignAttachmentIs404(t *testing.T) {
+	env := testenv.New(t)
+	admin := env.SetupAdmin()
+	bob := env.CreateUser(admin, "bob")
+	att := uploadOne(t, env, admin, "a.txt", "text/plain", []byte("x"))
+	env.ExpectStatus(env.Do("GET", "/api/attachments/"+att.ID+"/content", nil, testenv.WithToken(bob.AccessToken)), http.StatusNotFound)
+	env.ExpectStatus(env.Do("DELETE", "/api/attachments/"+att.ID, nil, testenv.WithToken(bob.AccessToken)), http.StatusNotFound)
 }

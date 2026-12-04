@@ -208,65 +208,78 @@ func (h *AttachmentsHandler) List(w http.ResponseWriter, r *http.Request) {
 // DELETE /api/attachments/{id}
 func (h *AttachmentsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	attID := chi.URLParam(r, "id")
-
-	var att models.Attachment
-	if err := h.db.Get(&att, `SELECT * FROM attachments WHERE id=?`, attID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			jsonError(w, http.StatusNotFound, "attachment not found")
-		} else {
-			jsonError(w, http.StatusInternalServerError, "database error")
-		}
+	att, ok := h.loadOwned(w, userID, chi.URLParam(r, "id"))
+	if !ok {
 		return
 	}
-	if att.UserID != userID {
-		jsonError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-
-	// Delete file from disk
-	_ = os.Remove(filepath.Join(h.attachmentsDir, att.StoredName))
-
-	// Delete DB row
-	if _, err := h.db.Exec(`DELETE FROM attachments WHERE id=?`, attID); err != nil {
+	if _, err := h.db.Exec(`DELETE FROM attachments WHERE id=? AND user_id=?`, att.ID, userID); err != nil {
 		jsonError(w, http.StatusInternalServerError, "failed to delete attachment record")
 		return
 	}
-
+	removeStoredFiles(h.attachmentsDir, []string{att.StoredName})
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "attachment deleted"})
 }
 
 // ── Serve ─────────────────────────────────────────────────────────────────────
 
-// GET /api/attachments/{id}/content
+// GET /api/attachments/{id}/content — supports Range, If-Modified-Since.
 func (h *AttachmentsHandler) Serve(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	attID := chi.URLParam(r, "id")
-
-	var att models.Attachment
-	if err := h.db.Get(&att, `SELECT * FROM attachments WHERE id=?`, attID); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			jsonError(w, http.StatusNotFound, "attachment not found")
-		} else {
-			jsonError(w, http.StatusInternalServerError, "database error")
-		}
+	att, ok := h.loadOwned(w, userID, chi.URLParam(r, "id"))
+	if !ok {
 		return
 	}
-	if att.UserID != userID {
-		jsonError(w, http.StatusForbidden, "forbidden")
-		return
-	}
-
-	filePath := filepath.Join(h.attachmentsDir, att.StoredName)
-	f, err := os.Open(filePath)
+	f, err := os.Open(filepath.Join(h.attachmentsDir, att.StoredName))
 	if err != nil {
-		jsonError(w, http.StatusNotFound, "file not found on disk")
+		jsonError(w, http.StatusNotFound, "file not found")
 		return
 	}
 	defer f.Close()
 
-	w.Header().Set("Content-Type", att.MimeType)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+att.OriginalName+`"`)
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	io.Copy(w, f)
+	w.Header().Set("Content-Type", safeContentType(att.MimeType))
+	w.Header().Set("Content-Disposition", contentDisposition(att.OriginalName))
+	w.Header().Set("Cache-Control", "private, no-cache")
+	http.ServeContent(w, r, "", att.CreatedAt, f)
+}
+
+// ── helpers ───────────────────────────────────────────────────────────────────
+
+// inlineSafeTypes are served with their real type. Anything else, including
+// HTML, SVG and JavaScript, is served as application/octet-stream.
+var inlineSafeTypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true, "image/avif": true,
+	"audio/mpeg": true, "audio/ogg": true, "audio/wav": true, "audio/webm": true, "audio/mp4": true, "audio/aac": true,
+	"audio/x-wav": true, "audio/x-m4a": true, "audio/flac": true,
+	"video/mp4": true, "video/webm": true,
+	"application/pdf": true, "text/plain": true,
+}
+
+func safeContentType(stored string) string {
+	base, _, err := mime.ParseMediaType(stored)
+	if err != nil || !inlineSafeTypes[base] {
+		return "application/octet-stream"
+	}
+	return base
+}
+
+func contentDisposition(filename string) string {
+	if v := mime.FormatMediaType("attachment", map[string]string{"filename": filename}); v != "" {
+		return v
+	}
+	return "attachment"
+}
+
+// loadOwned fetches an attachment owned by userID, writing 404/500 otherwise.
+func (h *AttachmentsHandler) loadOwned(w http.ResponseWriter, userID, attID string) (*models.Attachment, bool) {
+	var att models.Attachment
+	err := h.db.Get(&att, `SELECT * FROM attachments WHERE id=? AND user_id=?`, attID, userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		jsonError(w, http.StatusNotFound, "attachment not found")
+		return nil, false
+	}
+	if err != nil {
+		jsonError(w, http.StatusInternalServerError, "database error")
+		return nil, false
+	}
+	return &att, true
 }
