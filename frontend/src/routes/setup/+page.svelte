@@ -11,14 +11,14 @@
     import { authStore } from "$lib/stores/auth";
     import { appInitialized } from "$lib/stores/appState";
 
-    let username = "admin";
-    let setupToken = "";
-    let email = "";
-    let password = "";
-    let confirmPassword = "";
-    let allowSelfReg: boolean | "indeterminate" = true;
-    let loading = false;
-    let error = "";
+    let username = $state("admin");
+    let setupToken = $state("");
+    let email = $state("");
+    let password = $state("");
+    let confirmPassword = $state("");
+    let allowSelfReg = $state(true);
+    let loading = $state(false);
+    let error = $state("");
 
     async function initialize() {
         error = "";
@@ -41,7 +41,7 @@
                 username: username.trim(),
                 email: email.trim(),
                 password,
-                allow_self_registration: allowSelfReg === true,
+                allow_self_registration: allowSelfReg,
                 setup_token: setupToken.trim(),
             });
             // Mark app as initialized BEFORE navigating so the layout guard allows it
@@ -62,7 +62,7 @@
 </svelte:head>
 
 <AuthCard title="First-time setup" description="Create the administrator account to get started.">
-    <form class="grid gap-4" on:submit|preventDefault={initialize}>
+    <form class="grid gap-4" onsubmit={(e) => { e.preventDefault(); initialize(); }}>
         <Field id="setup-token" label="Setup token" class="font-mono" hint="Printed in the server log at first start." autocomplete="off" required bind:value={setupToken} />
         <Field id="username" label="Username" autocomplete="username" required bind:value={username} />
         <Field id="email" label="Email" type="email" autocomplete="email" required bind:value={email} />

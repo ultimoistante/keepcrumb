@@ -1,21 +1,26 @@
 <script lang="ts">
-    import Lock from "lucide-svelte/icons/lock";
-    import { createEventDispatcher } from "svelte";
+    import Lock from "@lucide/svelte/icons/lock";
     import type { Tag } from "$lib/api/client";
     import { notesStore } from "$lib/stores/notes";
     import { tagsStore } from "$lib/stores/tags";
     import { noteFilter } from "$lib/stores/view";
     import ConfirmDialog from "./ConfirmDialog.svelte";
 
-    export let tag: Tag | null = null;
+    interface Props {
+        onclose: () => void;
+        tag?: Tag | null;
+    }
 
-    const dispatch = createEventDispatcher<{ close: void }>();
-    let busy = false;
-    let error = "";
+    let { tag = null, onclose }: Props = $props();
 
-    $: if (!tag) error = "";
-    $: affected = tag ? $notesStore.filter((n) => n.tags?.some((t) => t.id === tag!.id)) : [];
-    $: description = affected.length ? `This tag will be removed from ${affected.length} note${affected.length > 1 ? "s" : ""}. The notes themselves are not deleted.` : "No notes are currently tagged with this tag.";
+    let busy = $state(false);
+    let error = $state("");
+
+    $effect(() => {
+        if (!tag) error = "";
+    });
+    let affected = $derived(tag ? $notesStore.filter((n) => n.tags?.some((t) => t.id === tag!.id)) : []);
+    let description = $derived(affected.length ? `This tag will be removed from ${affected.length} note${affected.length > 1 ? "s" : ""}. The notes themselves are not deleted.` : "No notes are currently tagged with this tag.");
 
     async function remove() {
         if (!tag) return;
@@ -26,7 +31,7 @@
             await tagsStore.remove(id);
             notesStore.removeTagFromNotes(id);
             if ($noteFilter.kind === "tag" && $noteFilter.id === id) noteFilter.set({ kind: "all" });
-            dispatch("close");
+            onclose();
         } catch (e: unknown) {
             error = e instanceof Error ? e.message : "Failed to delete tag";
         } finally {
@@ -35,7 +40,7 @@
     }
 </script>
 
-<ConfirmDialog open={tag !== null} title={`Delete tag "${tag?.name ?? ""}"?`} {description} confirmLabel="Delete tag" {busy} {error} on:confirm={remove} on:cancel={() => dispatch("close")}>
+<ConfirmDialog open={tag !== null} title={`Delete tag "${tag?.name ?? ""}"?`} {description} confirmLabel="Delete tag" {busy} {error} onconfirm={remove} oncancel={onclose}>
     {#if affected.length}
         <ul class="max-h-52 divide-y overflow-y-auto rounded-md border text-sm">
             {#each affected as note (note.id)}

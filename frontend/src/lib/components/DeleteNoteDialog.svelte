@@ -1,18 +1,23 @@
 <script lang="ts">
-    import Paperclip from "lucide-svelte/icons/paperclip";
-    import { createEventDispatcher } from "svelte";
+    import Paperclip from "@lucide/svelte/icons/paperclip";
     import { toast } from "svelte-sonner";
     import type { Note } from "$lib/api/client";
     import { notesStore } from "$lib/stores/notes";
     import ConfirmDialog from "./app/ConfirmDialog.svelte";
 
-    export let note: Note | null = null;
+    interface Props {
+        onclose: () => void;
+        note?: Note | null;
+    }
 
-    const dispatch = createEventDispatcher<{ close: void }>();
-    let busy = false;
-    let error = "";
+    let { note = null, onclose }: Props = $props();
 
-    $: if (!note) error = "";
+    let busy = $state(false);
+    let error = $state("");
+
+    $effect(() => {
+        if (!note) error = "";
+    });
 
     async function remove() {
         if (!note) return;
@@ -21,7 +26,7 @@
         try {
             await notesStore.delete(note.id);
             toast.success("Note deleted");
-            dispatch("close");
+            onclose();
         } catch (e: unknown) {
             error = e instanceof Error ? e.message : "Failed to delete note";
         } finally {
@@ -30,7 +35,7 @@
     }
 </script>
 
-<ConfirmDialog open={note !== null} title="Delete note?" description={`“${note?.title || "Untitled"}” will be permanently deleted. This cannot be undone.`} confirmLabel="Delete note" {busy} {error} on:confirm={remove} on:cancel={() => dispatch("close")}>
+<ConfirmDialog open={note !== null} title="Delete note?" description={`“${note?.title || "Untitled"}” will be permanently deleted. This cannot be undone.`} confirmLabel="Delete note" {busy} {error} onconfirm={remove} oncancel={onclose}>
     {#if note && note.attachment_count > 0}
         <p class="flex items-center gap-2 text-sm">
             <Paperclip class="h-4 w-4 shrink-0" />

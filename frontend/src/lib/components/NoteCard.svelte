@@ -1,10 +1,9 @@
 <script lang="ts">
-    import Lock from "lucide-svelte/icons/lock";
-    import Paperclip from "lucide-svelte/icons/paperclip";
-    import Pin from "lucide-svelte/icons/pin";
-    import PinOff from "lucide-svelte/icons/pin-off";
-    import Trash2 from "lucide-svelte/icons/trash-2";
-    import { createEventDispatcher } from "svelte";
+    import Lock from "@lucide/svelte/icons/lock";
+    import Paperclip from "@lucide/svelte/icons/paperclip";
+    import Pin from "@lucide/svelte/icons/pin";
+    import PinOff from "@lucide/svelte/icons/pin-off";
+    import Trash2 from "@lucide/svelte/icons/trash-2";
     import { Badge } from "$lib/components/ui/badge";
     import { Button } from "$lib/components/ui/button";
     import * as Card from "$lib/components/ui/card";
@@ -13,28 +12,34 @@
     import { shortDate } from "$lib/notes/format";
     import { sanitizeHtml } from "$lib/sanitize";
 
-    export let note: Note;
+    interface Props {
+        onopen: (note: Note) => void;
+        ondelete: (id: string) => void;
+        ontogglepin: (id: string) => void;
+        note: Note;
+    }
 
-    const dispatch = createEventDispatcher<{ open: Note; delete: string; togglePin: string }>();
+    let { note, onopen, ondelete, ontogglepin }: Props = $props();
 
-    $: color = noteColor(note.color);
-    $: title = note.title || "Untitled";
+
+    let color = $derived(noteColor(note.color));
+    let title = $derived(note.title || "Untitled");
 </script>
 
-<Card.Root class="group relative flex min-w-0 flex-col gap-2 p-4 transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring">
+<Card.Root class="group relative min-w-0 gap-2 p-4 text-base transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring">
     <!-- Covers the card, so the whole surface opens the note without nesting buttons. -->
-    <button type="button" class="absolute inset-0 z-0 rounded-lg focus:outline-none" aria-label={`Open note ${title}`} on:click={() => dispatch("open", note)} />
+    <button type="button" class="absolute inset-0 z-0 rounded-lg focus:outline-none" aria-label={`Open note ${title}`} onclick={() => onopen(note)}></button>
 
     <div class="pointer-events-none flex items-start gap-2">
         {#if color}
-            <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${color}`} aria-hidden="true" />
+            <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${color}`} aria-hidden="true"></span>
         {/if}
         <h3 class="line-clamp-2 min-w-0 flex-1 break-words font-semibold leading-snug">{title}</h3>
         <div class="pointer-events-auto relative z-10 -mr-2 -mt-1.5 flex shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
-            <Button variant="ghost" size="icon" class="h-8 w-8" aria-label={note.is_pinned ? "Unpin" : "Pin"} title={note.is_pinned ? "Unpin" : "Pin"} on:click={() => dispatch("togglePin", note.id)}>
+            <Button variant="ghost" size="icon" class="h-8 w-8" aria-label={note.is_pinned ? "Unpin" : "Pin"} title={note.is_pinned ? "Unpin" : "Pin"} onclick={() => ontogglepin(note.id)}>
                 {#if note.is_pinned}<PinOff class="h-4 w-4" />{:else}<Pin class="h-4 w-4" />{/if}
             </Button>
-            <Button variant="ghost" size="icon" class="h-8 w-8 hover:text-destructive" aria-label="Delete" title="Delete" on:click={() => dispatch("delete", note.id)}>
+            <Button variant="ghost" size="icon" class="h-8 w-8 hover:text-destructive" aria-label="Delete" title="Delete" onclick={() => ondelete(note.id)}>
                 <Trash2 class="h-4 w-4" />
             </Button>
         </div>

@@ -8,12 +8,12 @@
     import FormMessage from "../app/FormMessage.svelte";
     import Spinner from "../app/Spinner.svelte";
 
-    let oldPassword = "";
-    let password = "";
-    let confirm = "";
-    let loading = false;
-    let error = "";
-    let success = "";
+    let oldPassword = $state("");
+    let password = $state("");
+    let confirm = $state("");
+    let loading = $state(false);
+    let error = $state("");
+    let success = $state("");
 
     async function save() {
         error = "";
@@ -51,13 +51,13 @@
         }
     }
 
-    $: existing = $currentUser?.has_vault ?? false;
+    let existing = $derived($currentUser?.has_vault ?? false);
 </script>
 
 <Card.Root>
     <Card.Header>
         <div class="flex items-center justify-between gap-2">
-            <Card.Title tag="h2" class="text-lg">Secret notes vault</Card.Title>
+            <Card.Title role="heading" aria-level={2} class="text-lg font-semibold">Secret notes vault</Card.Title>
             <Badge variant={existing ? "default" : "outline"}>{existing ? "Configured" : "Not set"}</Badge>
         </div>
         <Card.Description>A vault password encrypts your secret notes. It is separate from your login password.</Card.Description>
@@ -66,7 +66,7 @@
         <p class="text-sm text-muted-foreground">
             {existing ? "Change your vault password. Secret notes are not re-encrypted." : "The encryption key depends on this password, so keep it safe: it cannot be recovered."}
         </p>
-        <form class="grid gap-4" on:submit|preventDefault={save}>
+        <form class="grid gap-4" onsubmit={(e) => { e.preventDefault(); save(); }}>
             {#if existing}
                 <Field id="vault-old-password" label="Current vault password" type="password" autocomplete="current-password" bind:value={oldPassword} />
             {/if}
