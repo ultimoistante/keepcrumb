@@ -239,6 +239,7 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (e.g. `http://localhost,capacitor://localhost` for the mobile client) |
 | `SETUP_TOKEN`              | *(generated)*                  | Token required to create the first admin. If unset, a one-time token is printed in the server log at first start |
 | `VAULT_PEPPER`             | **required**                   | Server-side secret mixed into every vault key, ≥ 32 characters. Back it up |
+| `MAX_UPLOAD_MB`            | `50`                           | Maximum size of one attachment |
 | `TRUSTED_PROXIES`          | *(empty)*                      | CIDRs/IPs of reverse proxies whose `X-Forwarded-For` is trusted, e.g. `127.0.0.1/32,::1/128` |
 | `COOKIE_SECURE`            | `true`                         | `Secure` flag on the refresh cookie and HSTS. Set `false` only for plain-HTTP development |
 | `AUTH_RATE_LIMIT_PER_MIN`  | `20`                           | Requests/minute per IP on public auth endpoints |
@@ -315,7 +316,9 @@ Upgrading from a version before the vault v2: each user with secret notes is ask
 
 ## Attachments — how it works
 
-- Files are stored on disk inside `ATTACHMENTS_DIR` using a UUID-based filename (the original name is preserved in the DB only)
+- Files are streamed to disk inside `ATTACHMENTS_DIR` under a random filename (the original name is preserved in the DB only)
+- Downloads support HTTP Range requests; HTML, SVG and other active content is always served as `application/octet-stream`
+- Files left on disk with no database row are removed at startup
 - The serve endpoint (`GET /api/attachments/{id}/content`) requires a valid `Authorization: Bearer` header — direct `<img src>` or `<audio src>` tags cannot be used; the frontend fetches the file with the auth header and creates a temporary `blob:` URL via `URL.createObjectURL()`
 - Deleting a note cascades to all its attachments (both DB rows and files on disk)
 - Deleting a user cascades to all their notes and attachments
