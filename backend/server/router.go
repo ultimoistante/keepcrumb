@@ -53,13 +53,13 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 		r.Post("/api/auth/register", authHandler.Register)
 		r.Post("/api/auth/login", authHandler.Login)
 		r.Post("/api/auth/refresh", authHandler.Refresh)
+		r.Post("/api/auth/logout", authHandler.Logout)
 	})
 
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.Auth(cfg.JWTSecret))
 		r.Use(httprate.LimitByIP(cfg.APIRateLimitPerMin, time.Minute))
 
-		r.Post("/api/auth/logout", authHandler.Logout)
 		r.Get("/api/auth/me", authHandler.Me)
 		r.Post("/api/auth/vault", authHandler.SetupVault)
 		r.Patch("/api/auth/vault", authHandler.RotateVault)

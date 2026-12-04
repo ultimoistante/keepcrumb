@@ -241,11 +241,15 @@ func readRefreshToken(r *http.Request) string {
 
 // ── Logout ────────────────────────────────────────────────────────────────────
 
+// Logout revokes the presented refresh token (cookie or JSON body) and clears
+// the cookie. It is a public route: possession of the refresh token is the
+// only proof needed to revoke it, and it must work after the access token expired.
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie("refresh_token")
-	if err == nil {
-		tokenHash := hashToken(cookie.Value)
-		h.db.Exec(`DELETE FROM refresh_tokens WHERE token_hash=?`, tokenHash)
+	if raw := readRefreshToken(r); raw != "" {
+		if _, err := h.db.Exec(`DELETE FROM refresh_tokens WHERE token_hash=?`, hashToken(raw)); err != nil {
+			jsonError(w, http.StatusInternalServerError, "failed to revoke session")
+			return
+		}
 	}
 	h.clearRefreshCookie(w)
 	jsonResponse(w, http.StatusOK, map[string]string{"message": "logged out"})

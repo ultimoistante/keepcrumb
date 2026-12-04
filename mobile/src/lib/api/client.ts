@@ -196,7 +196,10 @@ export const auth = {
     login: (username_or_email: string, password: string) =>
         request<LoginResponse>('POST', '/auth/login', { username_or_email, password }),
 
-    logout: () => request<{ message: string }>('POST', '/auth/logout'),
+    logout: async () => {
+        const refresh_token = (await getStoredRefreshToken()) ?? '';
+        return request<{ message: string }>('POST', '/auth/logout', { refresh_token });
+    },
 
     me: () => request<User>('GET', '/auth/me'),
 

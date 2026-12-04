@@ -79,3 +79,26 @@ func TestExpiredRefreshTokenRejected(t *testing.T) {
 	resp := env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
 	env.ExpectStatus(resp, http.StatusUnauthorized)
 }
+
+func TestLogoutRevokesCapacitorToken(t *testing.T) {
+	env := testenv.New(t)
+	env.SetupAdmin()
+	s := env.Login("admin", testenv.DefaultPassword, testenv.WithHeader("X-Client-Type", "capacitor"))
+
+	// No access token: logout must work even after the access token expired.
+	resp := env.Do("POST", "/api/auth/logout", map[string]string{"refresh_token": s.RefreshToken})
+	env.ExpectStatus(resp, http.StatusOK)
+
+	resp = env.Do("POST", "/api/auth/refresh", map[string]string{"refresh_token": s.RefreshToken},
+		testenv.WithHeader("X-Client-Type", "capacitor"))
+	env.ExpectStatus(resp, http.StatusUnauthorized)
+}
+
+func TestLogoutRevokesWebCookie(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	resp := env.Do("POST", "/api/auth/logout", nil, testenv.WithCookie(s.RefreshCookie))
+	env.ExpectStatus(resp, http.StatusOK)
+	resp = env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
+	env.ExpectStatus(resp, http.StatusUnauthorized)
+}
