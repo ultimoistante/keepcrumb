@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "$lib/sanitize";
     import { createEventDispatcher, onDestroy } from "svelte";
     import { notesStore } from "$lib/stores/notes";
     import { currentUser } from "$lib/stores/auth";
@@ -340,7 +341,7 @@
                     <!-- svelte-ignore a11y-no-static-element-interactions -->
                     <div class="prose prose-sm prose-headings:text-foreground prose-headings:font-semibold max-w-none min-h-[120px]" on:click={handleViewClick}>
                         {#if body}
-                            {@html body}
+                            {@html sanitizeHtml(body)}
                         {:else}
                             <p class="text-muted-foreground italic">Empty note</p>
                         {/if}

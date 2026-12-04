@@ -1,5 +1,5 @@
 import { svelte, vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import { resolve } from 'path';
 
 export default defineConfig({
@@ -14,6 +14,10 @@ export default defineConfig({
         }
     },
     base: './',
+    test: {
+        environment: 'jsdom',
+        include: ['src/**/*.test.ts']
+    },
     build: {
         outDir: 'dist',
         emptyOutDir: true

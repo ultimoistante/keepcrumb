@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "$lib/sanitize";
     import { createEventDispatcher } from "svelte";
     import type { Note } from "$lib/api/client";
 
@@ -80,7 +81,7 @@
             </div>
         {:else if note.body}
             <div class="note-preview prose-preview">
-                {@html note.body}
+                {@html sanitizeHtml(note.body)}
             </div>
         {:else}
             <p class="note-empty">Empty note</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { sanitizeHtml } from "$lib/sanitize";
     import { createEventDispatcher, onDestroy } from "svelte";
     import { notesStore } from "$lib/stores/notes";
     import { currentUser } from "$lib/stores/auth";
@@ -304,7 +305,7 @@
                     <!-- svelte-ignore a11y-no-static-element-interactions -->
                     <div class="view-body" on:click={handleViewClick}>
                         {#if body}
-                            {@html body}
+                            {@html sanitizeHtml(body)}
                         {:else}
                             <p class="empty-hint">Empty note</p>
                         {/if}
