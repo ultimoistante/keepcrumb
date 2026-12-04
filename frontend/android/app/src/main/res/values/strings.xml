@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Keepcrumb</string>
+    <string name="title_activity_main">Keepcrumb</string>
+    <string name="package_name">com.keepcrumb.app</string>
+    <string name="custom_url_scheme">com.keepcrumb.app</string>
+</resources>

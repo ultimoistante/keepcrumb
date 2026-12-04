@@ -8,7 +8,11 @@
         "dev": "vite dev",
         "build": "vite build",
         "build:app": "KEEPCRUMB_TARGET=app vite build",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "android:run": "npm run build:app && cap sync android && cap run android",
+        "android:dev": "VITE_ALLOW_HTTP=1 npm run build:app && CAP_DEV=1 cap sync android && CAP_DEV=1 cap run android",
+        "android:apk": "npm run build:app && cap sync android && cd android && ./gradlew assembleDebug",
+        "android:open": "cap open android"
     },
     "devDependencies": {
         "@capacitor/android": "^8.6.3",
@@ -40,10 +44,8 @@
         "@capacitor/app": "^8.1.2",
         "@capacitor/core": "^8.6.3",
         "@capacitor/filesystem": "^8.1.6",
-        "@capacitor/keyboard": "^8.0.6",
         "@capacitor/preferences": "^8.0.1",
         "@capacitor/share": "^8.0.3",
-        "@capacitor/status-bar": "^8.0.4",
         "@emoji-mart/data": "^1.2.1",
         "@tiptap/core": "^2.4.0",
         "@tiptap/extension-link": "^2.27.2",
