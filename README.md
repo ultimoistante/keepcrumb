@@ -7,7 +7,7 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 ## Features
 
 - **Rich text editor** — TipTap-powered editor with a toolbar (headings, bold/italic/strikethrough, links, bullet/ordered/task lists, tables, code blocks, blockquotes, emoji picker, undo/redo) and a table context toolbar
-- **Secret notes** — body encrypted at rest with **AES-256-GCM**, key derived via **Argon2id** from a vault PIN/password; secret note bodies are *never* transmitted unless explicitly unlocked
+- **Secret notes** — body encrypted at rest with **AES-256-GCM** using a per-user random data key. The data key is stored wrapped once per vault credential (PIN and/or password), with a key derived via **Argon2id** and a server-side pepper (`VAULT_PEPPER`). PIN and password unlock the same notes; after 5 wrong attempts the vault locks with exponential back-off. Encryption is **server-side**: the server sees the plaintext while unlocking. Attachments of secret notes are **not** encrypted.
 - **File attachments** — attach any file to a note; images are shown as clickable thumbnails with a full-size lightbox and download button; audio files are played back inline with an HTML5 player
 - **Voice memos** — record audio directly from the note editor; saved as an attachment
 - **Note references** — insert links to other notes via the bottom bar picker
@@ -238,6 +238,7 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | `FRONTEND_URL`             | `http://localhost:5173`        | CORS allowed origin (web frontend)        |
 | `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (e.g. `http://localhost,capacitor://localhost` for the mobile client) |
 | `SETUP_TOKEN`              | *(generated)*                  | Token required to create the first admin. If unset, a one-time token is printed in the server log at first start |
+| `VAULT_PEPPER`             | **required**                   | Server-side secret mixed into every vault key, ≥ 32 characters. Back it up |
 | `TRUSTED_PROXIES`          | *(empty)*                      | CIDRs/IPs of reverse proxies whose `X-Forwarded-For` is trusted, e.g. `127.0.0.1/32,::1/128` |
 | `COOKIE_SECURE`            | `true`                         | `Secure` flag on the refresh cookie and HSTS. Set `false` only for plain-HTTP development |
 | `AUTH_RATE_LIMIT_PER_MIN`  | `20`                           | Requests/minute per IP on public auth endpoints |
@@ -249,6 +250,16 @@ Behind a reverse proxy set `TRUSTED_PROXIES`, otherwise all users share the prox
 
 ---
 
+## Backups & secrets
+
+Back up together: the SQLite database (`DB_PATH`), the attachments directory (`ATTACHMENTS_DIR`) and the value of `VAULT_PEPPER`.
+
+> ⚠️ **If `VAULT_PEPPER` is lost or changed, every secret note becomes permanently unreadable.** Store it in your password manager or secret store, never in the database directory.
+
+Upgrading from a version before the vault v2: each user with secret notes is asked once, in Settings, to enter their current PIN and/or password to upgrade the vault.
+
+---
+
 ## API overview
 
 ### Auth
@@ -257,9 +268,11 @@ Behind a reverse proxy set `TRUSTED_PROXIES`, otherwise all users share the prox
 | POST   | `/api/auth/register`   | —    | Register a new user (if self-registration on)  |
 | POST   | `/api/auth/login`      | —    | Login, returns access token + sets cookie      |
 | POST   | `/api/auth/refresh`    | —    | Refresh access token via httpOnly cookie       |
-| POST   | `/api/auth/logout`     | JWT  | Revoke refresh token                           |
+| POST   | `/api/auth/logout`     | —    | Revoke the presented refresh token             |
 | GET    | `/api/auth/me`         | JWT  | Get current user info                          |
-| POST   | `/api/auth/vault`      | JWT  | Set/update vault PIN or vault password         |
+| POST   | `/api/auth/vault`      | JWT  | Create the vault (first PIN or password)       |
+| PATCH  | `/api/auth/vault`      | JWT  | Add or replace PIN / vault password            |
+| POST   | `/api/auth/vault/migrate` | JWT | Upgrade a vault created by an older version |
 
 ### Notes
 | Method | Path                       | Auth | Description                                                         |
@@ -291,13 +304,12 @@ Behind a reverse proxy set `TRUSTED_PROXIES`, otherwise all users share the prox
 
 ## Secret notes — how it works
 
-1. User sets a **vault PIN** (4–8 digits) or **vault password** via `/api/auth/vault`
-2. A random 32-byte **vault salt** is generated and stored alongside a **bcrypt hash** of the credential
-3. When creating a secret note: the frontend sends the note body + the user's credential
-4. The backend derives a 32-byte AES key using **Argon2id(credential, salt)**
-5. The body is encrypted with **AES-256-GCM** and stored; the nonce is stored separately
-6. When listing/fetching notes, **secret note bodies are never sent** (`body: null`, `is_locked: true`)
-7. To unlock: the frontend calls `/api/notes/{id}/unlock` with the credential; the backend verifies it against the bcrypt hash, derives the key, decrypts, and returns the plaintext **only in that response**
+1. The user creates a vault with a **PIN** (4–8 digits) or a **vault password** (`POST /api/auth/vault`). The server generates a random 32-byte data key (DEK)
+2. The DEK is stored encrypted with a key derived from the credential: `HMAC-SHA256(VAULT_PEPPER, Argon2id(credential, salt))`. A second credential wraps the same DEK (`PATCH /api/auth/vault`)
+3. Secret note bodies are encrypted with the DEK using **AES-256-GCM**
+4. Listing or fetching notes **never returns secret bodies** (`body: null`, `is_locked: true`)
+5. `POST /api/notes/{id}/unlock` verifies the credential by unwrapping the DEK and returns the plaintext **only in that response**
+6. A wrong credential returns `403`; after 5 consecutive failures the vault locks (`423`, `Retry-After`) for 1 minute, doubling up to 24 hours
 
 ---
 
