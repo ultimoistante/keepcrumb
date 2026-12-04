@@ -14,7 +14,9 @@
     import FormMessage from "./app/FormMessage.svelte";
     import Spinner from "./app/Spinner.svelte";
     import AttachmentList from "./note/AttachmentList.svelte";
-    import ColorPicker from "./note/ColorPicker.svelte";
+    import AppearancePicker from "./note/AppearancePicker.svelte";
+    import { appearanceClass, appearanceStyle } from "$lib/notes/appearance";
+    import { toast } from "svelte-sonner";
     import TagPicker from "./note/TagPicker.svelte";
     import { notesStore } from "$lib/stores/notes";
     import { currentUser } from "$lib/stores/auth";
@@ -37,6 +39,7 @@
     let body = $state("");
     let isSecret = $state(false);
     let color = $state("");
+    let background = $state("");
     let credential = $state("");
     let saving = $state(false);
     let error = $state("");
@@ -51,6 +54,20 @@
     // View vs edit mode (only relevant for existing notes)
     let editMode = $state(false);
 
+    /** The note as last saved: what the form returns to. `note` is not refreshed while open. */
+    let saved: Pick<Note, "title" | "is_secret" | "color" | "background" | "tags"> & { body: string };
+
+    function fill() {
+        title = saved.title;
+        body = saved.body;
+        isSecret = saved.is_secret;
+        color = saved.color;
+        background = saved.background;
+        noteTags = [...(saved.tags ?? [])];
+        credential = "";
+        error = "";
+    }
+
     // Reset form when modal opens — tracked with a prev-value guard so that
     // reactive updates to `note` (e.g. store re-emissions) never reset editMode
     // while the modal is already open and the user may be editing.
@@ -59,35 +76,37 @@
         if (open !== _prevOpen) {
             _prevOpen = open;
             if (open) untrack(() => {
+                saved = note
+                    ? { title: note.title, body: note.body ?? "", is_secret: note.is_secret, color: note.color, background: note.background, tags: note.tags }
+                    : { title: "", body: "", is_secret: false, color: "", background: "", tags: [] };
+                fill();
+                editMode = !note; // existing notes open in view mode
+                currentNoteId = note?.id ?? null;
+                noteAttachments = [];
                 if (note) {
-                    title = note.title;
-                    body = note.body ?? "";
-                    isSecret = note.is_secret;
-                    color = note.color;
-                    noteTags = [...(note.tags ?? [])];
-                    editMode = false; // always start in view mode for existing notes
-                    currentNoteId = note.id;
-                    // Load attachments for this note
-                    noteAttachments = [];
                     attachmentsApi
                         .list(note.id)
                         .then((a) => (noteAttachments = a))
                         .catch(() => {});
-                } else {
-                    title = "";
-                    body = "";
-                    isSecret = false;
-                    color = "";
-                    noteTags = [];
-                    editMode = true; // create mode is always "edit"
-                    currentNoteId = null;
-                    noteAttachments = [];
                 }
-                credential = "";
-                error = "";
             });
         }
     });
+
+    /** While reading, a new colour or background is saved at once; while editing, with the note. */
+    async function restyle(patch: { color?: string; background?: string }) {
+        const before = { color, background };
+        color = patch.color ?? color;
+        background = patch.background ?? background;
+        if (editMode || !note) return;
+        try {
+            await notesStore.update(note.id, patch);
+            saved = { ...saved, color, background };
+        } catch (e) {
+            ({ color, background } = before);
+            toast.error(e instanceof Error ? e.message : "Failed to update note");
+        }
+    }
 
     let hasVault = $derived($currentUser?.has_vault ?? false);
 
@@ -100,7 +119,7 @@
         try {
             if (note) {
                 // Update existing note
-                const payload: Record<string, unknown> = { title, body, color, tags: noteTags.map((t) => t.id) };
+                const payload: Record<string, unknown> = { title, body, color, background, tags: noteTags.map((t) => t.id) };
                 if (secretStateChanged) {
                     if (!credential) {
                         error = "Enter your vault password to change the secret state.";
@@ -126,6 +145,7 @@
                     title: title || "Untitled",
                     body,
                     color,
+                    background,
                     tags: noteTags.map((t) => t.id),
                 };
                 if (isSecret) {
@@ -145,6 +165,7 @@
                     body,
                     is_secret: isSecret,
                     color,
+                    background,
                     tags: noteTags.map((t) => t.id),
                     ...(isSecret ? { credential } : {}),
                 });
@@ -173,6 +194,7 @@
                 body: isSecret ? "" : body,
                 is_secret: false,
                 color,
+                background,
             });
             currentNoteId = created.id;
         } catch (e: unknown) {
@@ -216,7 +238,7 @@
 </script>
 
 <Dialog.Root {open} onOpenChange={(next) => !next && close()}>
-    <Dialog.Content class={cn("flex max-h-[94vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl", fullscreenOnNarrow)} interactOutsideBehavior={editMode ? "ignore" : "close"}>
+    <Dialog.Content class={cn("flex max-h-[94vh] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl", fullscreenOnNarrow, appearanceClass(color, background))} style={appearanceStyle(color, background)} interactOutsideBehavior={editMode ? "ignore" : "close"}>
         <div class="flex items-center gap-2 border-b py-3 pl-4 pr-12">
             {#if editMode}
                 <Dialog.Title class="sr-only">{note ? "Edit note" : "New note"}</Dialog.Title>
@@ -235,11 +257,6 @@
             {#if editMode}
                 <div class="shrink-0 overflow-hidden rounded-md border border-input">
                     <RichEditor content={body} editable={true} placeholder="Write something…" noteId={currentNoteId} allNotes={$notesStore} attachments={noteAttachments} onchange={(html) => (body = html)} onautoSave={handleAutoSave} onattachmentAdded={handleAttachmentAdded} onattachmentDeleted={handleAttachmentDeleted} />
-                </div>
-
-                <div class="grid gap-2">
-                    <span class="text-sm font-medium">Colour</span>
-                    <ColorPicker bind:value={color} />
                 </div>
 
                 <div class="grid gap-2">
@@ -306,13 +323,14 @@
         </div>
 
         <div class="flex justify-end gap-2 border-t p-3">
+            <AppearancePicker {color} {background} onchange={restyle} class="mr-auto h-9 w-9" />
             {#if editMode}
                 <Button
                     variant="outline"
                     onclick={() => {
                         if (!note) return close();
+                        fill();
                         editMode = false;
-                        error = "";
                     }}>Cancel</Button
                 >
                 <Button onclick={save} disabled={saving || (!note && isSecret && (!hasVault || !credential)) || (secretStateChanged && !credential)}>

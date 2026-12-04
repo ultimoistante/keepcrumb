@@ -4,7 +4,7 @@ import { filterNotes } from './filter';
 
 const note = (over: Partial<Note>): Note => ({
     id: 'x', user_id: 'u', title: '', body: '', is_secret: false, is_locked: false, is_pinned: false,
-    color: '', tags: [], created_at: '', updated_at: '', attachment_count: 0, ...over
+    color: '', background: '', tags: [], created_at: '', updated_at: '', attachment_count: 0, ...over
 });
 
 const list = [

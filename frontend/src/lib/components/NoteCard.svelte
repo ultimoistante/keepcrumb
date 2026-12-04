@@ -8,9 +8,13 @@
     import { Button } from "$lib/components/ui/button";
     import * as Card from "$lib/components/ui/card";
     import type { Note } from "$lib/api/client";
-    import { noteColor } from "$lib/notes/color";
+    import { toast } from "svelte-sonner";
+    import { appearanceClass, appearanceStyle } from "$lib/notes/appearance";
+    import { notesStore } from "$lib/stores/notes";
+    import AppearancePicker from "./note/AppearancePicker.svelte";
     import { shortDate } from "$lib/notes/format";
     import { sanitizeHtml } from "$lib/sanitize";
+    import { cn } from "$lib/utils";
 
     interface Props {
         onopen: (note: Note) => void;
@@ -22,20 +26,25 @@
     let { note, onopen, ondelete, ontogglepin }: Props = $props();
 
 
-    let color = $derived(noteColor(note.color));
+    async function restyle(patch: { color?: string; background?: string }) {
+        try {
+            await notesStore.update(note.id, patch);
+        } catch (e) {
+            toast.error(e instanceof Error ? e.message : "Failed to update note");
+        }
+    }
+
     let title = $derived(note.title || "Untitled");
 </script>
 
-<Card.Root class="group relative min-w-0 gap-2 p-4 text-base transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring">
+<Card.Root class={cn("group relative min-w-0 gap-2 p-4 text-base transition-shadow hover:shadow-md focus-within:ring-2 focus-within:ring-ring", appearanceClass(note.color, note.background))} style={appearanceStyle(note.color, note.background)}>
     <!-- Covers the card, so the whole surface opens the note without nesting buttons. -->
     <button type="button" class="absolute inset-0 z-0 rounded-lg focus:outline-none" aria-label={`Open note ${title}`} onclick={() => onopen(note)}></button>
 
     <div class="pointer-events-none flex items-start gap-2">
-        {#if color}
-            <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={`background:${color}`} aria-hidden="true"></span>
-        {/if}
         <h3 class="line-clamp-2 min-w-0 flex-1 break-words font-semibold leading-snug">{title}</h3>
-        <div class="pointer-events-auto relative z-10 -mr-2 -mt-1.5 flex shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100">
+        <div class="pointer-events-auto relative z-10 -mr-2 -mt-1.5 flex shrink-0 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 has-[[data-state=open]]:!opacity-100">
+            <AppearancePicker color={note.color} background={note.background} onchange={restyle} />
             <Button variant="ghost" size="icon" class="h-8 w-8" aria-label={note.is_pinned ? "Unpin" : "Pin"} title={note.is_pinned ? "Unpin" : "Pin"} onclick={() => ontogglepin(note.id)}>
                 {#if note.is_pinned}<PinOff class="h-4 w-4" />{:else}<Pin class="h-4 w-4" />{/if}
             </Button>
