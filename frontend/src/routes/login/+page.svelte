@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { platform } from "$platform";
     import AuthCard from "$lib/components/app/AuthCard.svelte";
     import Field from "$lib/components/app/Field.svelte";
     import FormMessage from "$lib/components/app/FormMessage.svelte";
@@ -45,5 +46,8 @@
             Don't have an account?
             <a href="/register" class="font-medium text-primary hover:underline">Create one</a>
         </p>
+    {/if}
+    {#if platform.server}
+        <a href="/server" class="text-center text-sm text-muted-foreground hover:underline">Change server</a>
     {/if}
 </AuthCard>

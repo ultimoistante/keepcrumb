@@ -1,6 +1,6 @@
 ![image info](./images/logo_big.svg)
 
-A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteKit (Svelte 5) + Tailwind** web frontend, and a **Capacitor + Svelte 5** mobile app for Android and iOS.
+A privacy-focused, multi-user note-taking app with a **Go** backend, and a single **SvelteKit (Svelte 5) + Tailwind** interface that runs in the browser, installs as a web app, and is packaged for Android with **Capacitor**.
 
 ---
 
@@ -13,12 +13,13 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 - **Note references** — insert links to other notes via the bottom bar picker
 - **Multi-user** — single SQLite database with per-user data isolation
 - **Admin user management** — admin users can create, edit and delete accounts from the admin page (useful when self-registration is disabled)
-- **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; mobile client uses refresh token stored in the platform keystore (iOS Keychain / Android Keystore) instead of httpOnly cookie
+- **Auth** — JWT access tokens (15 min) + httpOnly refresh tokens (7 days), auto-rotated; the Android app keeps the refresh token in the Android Keystore instead of an httpOnly cookie
 - **Pinning, search, color labels, tags**
 - **Note cards** — show last-modified timestamp, attachment count badge, secret/pinned badges
 - **Light / dark theme** with system preference detection, and three colour palettes (Crumb, Zinc, Teal) chosen in Settings
-- **Responsive web interface** built with shadcn-svelte components; works on desktop and phone browsers
-- **Mobile app** — full feature parity native Android/iOS app built with Capacitor; runtime-configurable server URL; bottom-tab navigation; touch-optimised UI (bottom-sheet modals, scrollable editor toolbar, long-press detection)
+- **One responsive interface** built with shadcn-svelte components; on narrow screens it has a bottom bar, a floating new-note button and full-screen dialogs
+- **Installable web app** — add it to the home screen from the browser (needs the server; there is no offline mode)
+- **Android app** — the same interface in a Capacitor shell: server chosen at first start, attachments saved through the share sheet, hardware back button
 
 ---
 
@@ -29,7 +30,7 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 - [Installation on a server (Debian / Alpine)](#installation-on-a-server-debian--alpine)
 - [Server administration](#server-administration)
 - [Manual build and run](#manual-build-and-run)
-- [Mobile client (Android / iOS)](#mobile-client-android--ios)
+- [Android app](#android-app)
 - [Environment variables (backend)](#environment-variables-backend)
 - [Backups and secrets](#backups-and-secrets)
 - [Troubleshooting](#troubleshooting)
@@ -52,15 +53,14 @@ keepcrumb/
 │   ├── utils/               Crypto helpers (AES-GCM, Argon2id, bcrypt, JWT)
 │   ├── internal/testenv/    Test server used by the integration tests
 │   └── main.go              Entry point
-├── frontend/                SvelteKit web app, built as a static single-page app
-│   └── src/
-│       ├── routes/          Pages: / (home), /login, /register, /settings, /admin, /setup
-│       └── lib/             API client, stores, components
-├── mobile/                  Capacitor + Svelte mobile app (Android / iOS)
-│   └── src/
-│       ├── App.svelte       Root shell: init flow, routing, bottom tab bar
-│       ├── routes/          Screens
-│       └── lib/             API client, server URL settings, stores, components
+├── frontend/                SvelteKit interface, built as a static single-page app
+│   ├── src/
+│   │   ├── routes/          Pages: / (home), /login, /register, /settings, /admin, /setup, /server
+│   │   └── lib/             API client, stores, components
+│   │       └── platform/    What differs between browser and Android app
+│   ├── static/              Logo, icons, web app manifest
+│   ├── android/             Android project (Capacitor)
+│   └── capacitor.config.ts
 ├── deploy/                  Server installation (Debian / systemd, Alpine / OpenRC)
 └── scripts/                 Development helpers
 ```
@@ -123,7 +123,6 @@ cd frontend && npm run dev
 ```bash
 cd backend  && CGO_CFLAGS="-Wno-discarded-qualifiers" go test ./...
 cd frontend && npm test
-cd mobile   && npm test
 ```
 
 ---
@@ -133,7 +132,7 @@ cd mobile   && npm test
 In production **one service** serves both the API and the web frontend. HTTPS is terminated by a reverse proxy. Debian uses systemd; Alpine uses OpenRC.
 
 ```
-browser / mobile app ──HTTPS──▶ reverse proxy ──HTTP──▶ keepcrumb (127.0.0.1:8080)
+browser / Android app ──HTTPS──▶ reverse proxy ──HTTP──▶ keepcrumb (127.0.0.1:8080)
 ```
 
 ### 1. Requirements
@@ -278,7 +277,7 @@ COOKIE_SECURE=false
 FRONTEND_URL=http://192.168.1.10:8080
 ```
 
-then `keepcrumbctl restart`. Release builds of the mobile app refuse plain HTTP servers, and browsers disable voice recording on insecure pages.
+then `keepcrumbctl restart`. Release builds of the Android app refuse plain HTTP servers, and browsers disable voice recording on insecure pages.
 
 ---
 
@@ -388,146 +387,52 @@ Generate each secret once with `openssl rand -base64 48` and keep it: do not gen
 
 ---
 
-## Mobile client (Android / iOS)
+## Android app
 
-The mobile app is a self-contained Capacitor + Svelte SPA located in `mobile/`. It talks directly to a self-hosted Keepcrumb backend whose URL is configured at first launch.
+The app is the web interface of `frontend/` in a Capacitor shell. It asks for the address of your server at first start; the address can be changed later in **Settings** or on the sign-in page, which ends the session.
 
-### Mobile prerequisites
+### Prerequisites
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Node.js | ≥ 20 | |
-| npm | ≥ 9 | |
-| Java (JDK) | 17 or 21 | Android builds |
-| Android Studio | latest stable | Android SDK, emulator |
-| Xcode | ≥ 15 | macOS only, iOS builds |
-| CocoaPods | latest | macOS only, iOS builds — `sudo gem install cocoapods` |
+| Node.js | ≥ 22 | required by the Capacitor CLI; the server only needs Node 20 |
+| Java (JDK) | 21 | |
+| Android SDK | API 36 | with Android Studio, or set `ANDROID_HOME` |
 
-### Backend CORS configuration for mobile
+The app runs on Android 7.0 (API 24) or newer. iOS is not provided; on an iPhone, add the web app to the home screen from Safari.
 
-Capacitor WebView origins (`https://localhost`, `http://localhost`, `capacitor://localhost`) are always allowed. Add other origins (exact scheme, host and port) with `ADDITIONAL_ALLOWED_ORIGINS`, for example the mobile Vite dev server:
+### Build
 
 ```bash
-export ADDITIONAL_ALLOWED_ORIGINS="http://localhost:5174"
-```
-
-### 1. Install dependencies
-
-```bash
-cd mobile
+cd frontend
 npm install
+npm run android:apk      # debug APK in android/app/build/outputs/apk/debug/
+npm run android:run      # build, then install on a connected device or emulator
+npm run android:open     # open the project in Android Studio
 ```
 
-### 2. Build the web assets
+All of them first run `npm run build:app`, which writes the app version of the interface to `frontend/build-app/`, and copy it into the Android project.
+
+### Development against a plain-HTTP server
 
 ```bash
-npm run build
+npm run android:dev
 ```
 
-This produces a production bundle in `mobile/dist/`.
+This build may talk to an `http://` server on your network. Never publish it. Release builds refuse cleartext traffic and plain-HTTP addresses.
 
-### 3. Capacitor configuration
-
-`mobile/capacitor.config.ts` is already in the repository: `npx cap init` is not needed.
-
-### 4. Add platforms (first time only)
+### Release build
 
 ```bash
-# Android
-npx cap add android
-
-# iOS (macOS only)
-npx cap add ios
+npm run build:app && npx cap sync android
+cd android && ./gradlew assembleRelease    # unsigned APK
 ```
 
-### 5. Sync web assets to native projects
+Sign it with your own key before installing or publishing it.
 
-After every `npm run build`, run:
+### Origins
 
-```bash
-npm run cap:sync
-# equivalent to: npx cap sync
-```
-
-This copies `dist/` into the native projects and installs any Capacitor plugin dependencies.
-
-### 6. Run / develop
-
-#### Android
-
-```bash
-# Open in Android Studio (then press ▶ to run on device or emulator)
-npm run cap:android
-
-# Or build and run on a connected device / running emulator
-npm run build && npx cap sync android && npx cap run android
-
-# Debug build allowed to use a plain-HTTP backend on the LAN
-npm run cap:run:android:dev
-```
-
-`npm run cap:run:android` targets one specific device ID and SDK path: adapt it in `package.json` before using it.
-
-Never publish a build made with `cap:run:android:dev`.
-
-#### iOS (macOS only)
-
-```bash
-# Open in Xcode (then press ▶ to run)
-npm run cap:ios
-
-# Or run directly
-npm run cap:run:ios
-```
-
-### Development workflow (live reload)
-
-For iterative development without rebuilding and resyncing on every change:
-
-```bash
-# Terminal 1 – Vite dev server, reachable from the device
-cd mobile && npm run dev -- --host --port 5174
-# Note the network URL (e.g. http://192.168.x.x:5174)
-
-# Terminal 2 – sync the native project in development mode
-cd mobile && npm run build && CAP_DEV=1 npx cap sync
-```
-
-Add temporarily to the `server` block of `capacitor.config.ts`, keeping the other keys, then run from Android Studio or Xcode:
-
-```ts
-url: 'http://192.168.x.x:5174',   // DEV ONLY, remove before a release build
-```
-
-The backend must allow that origin, for example:
-
-```bash
-ADDITIONAL_ALLOWED_ORIGINS="http://192.168.x.x:5174" ./run.sh
-```
-
-`run.sh` sets `ADDITIONAL_ALLOWED_ORIGINS` itself, so edit that line in the script (or start the backend manually).
-
-### Production build
-
-```bash
-cd mobile
-npm run build
-npm run cap:sync
-
-# Then open IDE and run a Release build, or:
-cd android && ./gradlew assembleRelease          # unsigned APK
-cd android && ./gradlew bundleRelease            # AAB for Google Play
-```
-
-### First launch — server setup
-
-On first launch the app shows a **Server Setup** screen: enter the address of your server (e.g. `https://notes.example.com`; `https://` is added if omitted). Release builds accept only HTTPS, apart from `localhost`. The address is saved with `@capacitor/preferences` and can be changed later in **Settings**; changing it signs you out.
-
-Installations that previously used an `http://` address must switch to HTTPS.
-
-### Mobile-specific auth flow
-
-When the `X-Client-Type: capacitor` header is present, the backend returns the refresh token in the JSON response body (instead of an httpOnly cookie). The mobile client stores it in the platform keystore (iOS Keychain / Android Keystore) and sends it as a body field on `/api/auth/refresh` calls — no cookie dependency.
+The app calls the server from the origin `https://localhost`, which the backend always allows: no CORS setting is needed.
 
 ---
 
@@ -544,7 +449,7 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | `ACCESS_TOKEN_TTL_MINUTES` | `15`                           | Access token lifetime                     |
 | `REFRESH_TOKEN_TTL_DAYS`   | `7`                            | Refresh token lifetime                    |
 | `FRONTEND_URL`             | `http://localhost:5173`        | CORS allowed origin (web frontend)        |
-| `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (e.g. `http://localhost,capacitor://localhost` for the mobile client) |
+| `ADDITIONAL_ALLOWED_ORIGINS` | *(empty)*                    | Extra CORS origins, comma-separated (exact scheme, host and port); the Android app needs none |
 | `SETUP_TOKEN`              | *(generated)*                  | Token required to create the first admin. If unset, a one-time token is printed in the server log at first start |
 | `VAULT_PEPPER`             | **required**                   | Server-side secret mixed into every vault key, ≥ 32 characters. Back it up |
 | `MAX_UPLOAD_MB`            | `50`                           | Maximum size of one attachment |
@@ -619,8 +524,8 @@ keepcrumbctl start
 | Everybody gets `429 Too Many Requests` | `TRUSTED_PROXIES` does not include the proxy, so all users share one address |
 | Secret notes cannot be unlocked after moving the server | `VAULT_PEPPER` differs from the original one |
 | `423` when unlocking | too many wrong vault password attempts; wait for the time shown |
-| Mobile app: "The server address must start with https://" | release builds require HTTPS |
-| Mobile app cannot reach the server | check the address, the certificate, and that the proxy is reachable from the phone |
+| Android app: "The server address must start with https://" | release builds require HTTPS |
+| Android app cannot reach the server | check the address, the certificate, and that the proxy is reachable from the phone |
 
 Start with `keepcrumbctl logs`.
 

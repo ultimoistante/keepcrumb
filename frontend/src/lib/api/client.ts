@@ -1,3 +1,5 @@
+import { platform } from '$platform';
+
 // Typed API client for the keepcrumb backend
 
 export interface User {
@@ -46,10 +48,9 @@ export interface Attachment {
 
 export interface LoginResponse {
     access_token: string;
+    refresh_token?: string; // only on platforms that store it themselves
     user: User;
 }
-
-const BASE = '/api';
 
 let accessToken: string | null = null;
 
@@ -60,42 +61,58 @@ export function getAccessToken(): string | null {
     return accessToken;
 }
 
-async function request<T>(
-    method: string,
-    path: string,
-    body?: unknown,
-    retry = true
-): Promise<T> {
-    const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-    };
+/** One request, addressed and authorised for the current platform. */
+async function send(method: string, path: string, body?: BodyInit, contentType?: string): Promise<Response> {
+    const headers: Record<string, string> = { ...platform.headers };
+    if (contentType) headers['Content-Type'] = contentType;
     if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+    return fetch((await platform.apiBase()) + path, { method, headers, credentials: platform.credentials, body });
+}
 
-    const res = await fetch(BASE + path, {
-        method,
-        headers,
-        credentials: 'include', // send httpOnly refresh cookie
-        body: body !== undefined ? JSON.stringify(body) : undefined
-    });
-
-    // Auto-refresh on 401
-    if (res.status === 401 && retry) {
-        const refreshed = await tryRefresh();
-        if (refreshed) return request<T>(method, path, body, false);
+/** Like `send`, renewing the session once if the access token has expired. */
+async function authorised(method: string, path: string, body?: BodyInit, contentType?: string, retry = true): Promise<Response> {
+    const res = await send(method, path, body, contentType);
+    if (res.status === 401 && retry && (await tryRefresh())) {
+        return authorised(method, path, body, contentType, false);
     }
+    return res;
+}
 
+async function parse<T>(res: Response): Promise<T> {
     if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
         throw new ApiError(res.status, err.error ?? 'Unknown error', err);
     }
-
     return res.json() as Promise<T>;
 }
 
-async function tryRefresh(): Promise<boolean> {
+async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+    const json = body !== undefined ? JSON.stringify(body) : undefined;
+    return parse<T>(await authorised(method, path, json, 'application/json', retry));
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Refresh tokens are single use, so concurrent callers share one attempt. */
+function tryRefresh(): Promise<boolean> {
+    refreshing ??= refresh().finally(() => (refreshing = null));
+    return refreshing;
+}
+
+async function refresh(): Promise<boolean> {
     try {
-        const data = await request<{ access_token: string }>('POST', '/auth/refresh', undefined, false);
+        const stored = platform.session ? await platform.session.load() : null;
+        if (platform.session && !stored) return false;
+        const res = await send('POST', '/auth/refresh', stored ? JSON.stringify({ refresh_token: stored }) : undefined, 'application/json');
+        if (!res.ok || res.status === 204) {
+            // Any other failure may be temporary: keep the token for later.
+            if (res.status === 401) await platform.session?.clear();
+            setAccessToken(null);
+            return false;
+        }
+        const data = (await res.json()) as { access_token: string; refresh_token?: string };
         setAccessToken(data.access_token);
+        if (data.refresh_token) await platform.session?.save(data.refresh_token);
         return true;
     } catch {
         setAccessToken(null);
@@ -120,10 +137,25 @@ export const auth = {
     register: (username: string, email: string, password: string) =>
         request<{ message: string }>('POST', '/auth/register', { username, email, password }),
 
-    login: (username_or_email: string, password: string) =>
-        request<LoginResponse>('POST', '/auth/login', { username_or_email, password }),
+    login: async (username_or_email: string, password: string) => {
+        const res = await request<LoginResponse>('POST', '/auth/login', { username_or_email, password }, false);
+        setAccessToken(res.access_token);
+        if (res.refresh_token) await platform.session?.save(res.refresh_token);
+        return res;
+    },
 
-    logout: () => request<{ message: string }>('POST', '/auth/logout'),
+    /** Restores a session from the refresh token; false if there is none. */
+    restore: () => tryRefresh(),
+
+    logout: async () => {
+        const stored = platform.session ? await platform.session.load() : null;
+        try {
+            await request<{ message: string }>('POST', '/auth/logout', stored ? { refresh_token: stored } : undefined, false);
+        } finally {
+            setAccessToken(null);
+            await platform.session?.clear();
+        }
+    },
 
     me: () => request<User>('GET', '/auth/me'),
 
@@ -189,31 +221,6 @@ export const notes = {
 
 // ── Attachments ───────────────────────────────────────────────────────────────
 
-async function requestFormData<T>(method: string, path: string, formData: FormData, retry = true): Promise<T> {
-    const headers: Record<string, string> = {};
-    if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-    // Do NOT set Content-Type — browser must set it with the multipart boundary
-
-    const res = await fetch(BASE + path, {
-        method,
-        headers,
-        credentials: 'include',
-        body: formData
-    });
-
-    if (res.status === 401 && retry) {
-        const refreshed = await tryRefresh();
-        if (refreshed) return requestFormData<T>(method, path, formData, false);
-    }
-
-    if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: res.statusText }));
-        throw new ApiError(res.status, err.error ?? 'Unknown error', err);
-    }
-
-    return res.json() as Promise<T>;
-}
-
 export const attachments = {
     list: (noteId: string) =>
         request<Attachment[]>('GET', `/notes/${noteId}/attachments`),
@@ -221,39 +228,27 @@ export const attachments = {
     upload: (noteId: string, file: File) => {
         const fd = new FormData();
         fd.append('file', file, file.name);
-        return requestFormData<Attachment>('POST', `/notes/${noteId}/attachments`, fd);
+        // No content type: fetch sets it with the multipart boundary.
+        return authorised('POST', `/notes/${noteId}/attachments`, fd).then((res) => parse<Attachment>(res));
     },
 
     delete: (id: string) =>
         request<{ message: string }>('DELETE', `/attachments/${id}`),
 
+    async fetchBlob(id: string): Promise<Blob> {
+        const res = await authorised('GET', `/attachments/${id}/content`);
+        if (!res.ok) throw new Error(`Failed to load attachment: ${res.status}`);
+        return res.blob();
+    },
+
     /**
      * Fetches an attachment with the auth header and returns a blob URL.
      * The caller must URL.revokeObjectURL() it when done.
      */
-    async fetchBlobUrl(id: string, retry = true): Promise<string> {
-        const headers: Record<string, string> = {};
-        if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        const res = await fetch(`${BASE}/attachments/${id}/content`, { headers, credentials: 'include' });
-        if (res.status === 401 && retry) {
-            const refreshed = await tryRefresh();
-            if (refreshed) return attachments.fetchBlobUrl(id, false);
-        }
-        if (!res.ok) throw new Error(`Failed to load attachment: ${res.status}`);
-        return URL.createObjectURL(await res.blob());
-    },
+    fetchBlobUrl: async (id: string): Promise<string> => URL.createObjectURL(await attachments.fetchBlob(id)),
 
     /** Downloads an attachment through an authenticated fetch. */
-    async download(att: Attachment): Promise<void> {
-        const url = await attachments.fetchBlobUrl(att.id);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = att.original_name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }
+    download: async (att: Attachment): Promise<void> => platform.saveFile(await attachments.fetchBlob(att.id), att.original_name)
 };
 
 // ── Tags ────────────────────────────────────────────────────────────────────────────────

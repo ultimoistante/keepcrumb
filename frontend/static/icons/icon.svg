@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="-4.5 -17.0 112 112" width="112" height="112"><rect x="-4.5" y="-17.0" width="112" height="112" rx="24.64" fill="#fff"/><defs
+     id="defs3">
+    <filter
+       id="sh"
+       x="-0.033333334"
+       y="-0.033333334"
+       width="1.0666667"
+       height="1.0666667">
+      <feDropShadow
+         dx="0.5"
+         dy="1.2"
+         stdDeviation="1.8"
+         flood-color="#3A1A05"
+         flood-opacity="0.45" />
+    </filter>
+    <clipPath
+       id="ca">
+      <circle
+         cx="22"
+         cy="24"
+         r="14"
+         id="circle1" />
+    </clipPath>
+    <clipPath
+       id="cb">
+      <circle
+         cx="83"
+         cy="16"
+         r="12"
+         id="circle2" />
+    </clipPath>
+    <clipPath
+       id="cc">
+      <circle
+         cx="52"
+         cy="60"
+         r="12"
+         id="circle3" />
+    </clipPath>
+  </defs>
+  <!-- Edges -->
+  <path
+     id="line3"
+     style="opacity:0.5;stroke:#9b6430;stroke-width:1.6;stroke-linecap:round"
+     d="M 38.553611,23.386272 68.188874,19.306864"
+     sodipodi:nodetypes="cc" />
+  <path
+     id="line4"
+     style="opacity:0.5;stroke:#9b6430;stroke-width:1.6;stroke-linecap:round"
+     d="m 32.237101,39.06864 9.525798,11.823016"
+     sodipodi:nodetypes="cc" />
+  <path
+     id="line5"
+     style="opacity:0.5;stroke:#9b6430;stroke-width:1.6;stroke-linecap:round"
+     d="M 74.069763,30.85083 61.583669,49.366982"
+     sodipodi:nodetypes="cc" />
+  <!-- Node A -->
+  <circle
+     cx="22"
+     cy="26"
+     r="14"
+     fill="none"
+     stroke="#7a4210"
+     stroke-width="1.8"
+     
+     id="circle5" />
+  <g
+     clip-path="url(#ca)"
+     id="g9"
+     transform="matrix(0.88448845,0,0,0.88448845,2.5407041,6.0792079)">
+    <polygon
+       points="11,22 15,30 22,34 31,32 33,24 30,16 24,11 16,12 13,15 "
+       fill="#6b3a12"
+       id="polygon5" />
+    <polygon
+       points="10,22 14,30 22,34 30,31 32,23 29,15 23,10 15,11 12,15 "
+       fill="#c07828"
+       id="polygon6" />
+    <polygon
+       points="19,23 12,19 12,15 16,11 22,11 27,15 25,22 "
+       fill="#e8a84c"
+       opacity="0.5"
+       id="polygon7" />
+    <circle
+       cx="26"
+       cy="27"
+       r="1.5"
+       fill="#4a200a"
+       opacity="0.3"
+       id="circle7" />
+    <circle
+       cx="19"
+       cy="28"
+       r="1.2"
+       fill="#4a200a"
+       opacity="0.25"
+       id="circle8" />
+    <circle
+       cx="23"
+       cy="21"
+       r="1"
+       fill="#4a200a"
+       opacity="0.2"
+       id="circle9" />
+  </g>
+  <circle
+     cx="22"
+     cy="26"
+     r="14"
+     fill="none"
+     stroke="#7A4210"
+     stroke-width="1.8"
+     id="circle10"
+     style="stroke:#ff6600" />
+  <!-- Node B -->
+  <circle
+     cx="83"
+     cy="18"
+     r="12"
+     fill="none"
+     stroke="#7a4210"
+     stroke-width="1.6"
+     
+     id="circle11" />
+  <g
+     clip-path="url(#cb)"
+     id="g14"
+     transform="translate(0.770077,1.3839384)">
+    <polygon
+       points="88,11 83,9 75,11 73,17 77,23 83,26 89,23 91,17 "
+       fill="#6b3a12"
+       id="polygon11" />
+    <polygon
+       points="87,11 83,8 74,11 73,17 76,22 83,25 89,22 90,17 "
+       fill="#b06818"
+       id="polygon12" />
+    <path
+       id="polygon13"
+       style="opacity:0.5;fill:#e0a848"
+       d="m 83,8 5,4 -2,6 h -5 l -7,-3 v -4 z"
+       sodipodi:nodetypes="ccccccc" />
+    <circle
+       cx="85"
+       cy="21"
+       r="1.3"
+       fill="#4a200a"
+       opacity="0.3"
+       id="circle13" />
+    <circle
+       cx="79"
+       cy="19"
+       r="1"
+       fill="#4a200a"
+       opacity="0.22"
+       id="circle14" />
+  </g>
+  <circle
+     cx="83"
+     cy="18"
+     r="12"
+     fill="none"
+     stroke="#7A4210"
+     stroke-width="1.6"
+     id="circle15"
+     style="stroke:#5aa02c" />
+  <!-- Node C -->
+  <circle
+     cx="52"
+     cy="62"
+     r="12"
+     fill="none"
+     stroke="#7a4210"
+     stroke-width="1.6"
+     
+     id="circle16" />
+  <g
+     clip-path="url(#cc)"
+     id="g19"
+     transform="translate(0,2)">
+    <polygon
+       points="42,61 46,67 52,70 59,67 61,61 58,54 52,52 44,55 "
+       fill="#6b3a12"
+       id="polygon16" />
+    <polygon
+       points="42,61 45,66 52,69 58,66 60,61 57,54 52,51 43,55 "
+       fill="#bc7222"
+       id="polygon17" />
+    <path
+       id="polygon18"
+       style="opacity:0.5;fill:#e0aa46"
+       d="m 43,55 9,-4 5,3 -1,8 h -6 l -7,-3 z"
+       sodipodi:nodetypes="ccccccc" />
+    <circle
+       cx="54"
+       cy="64"
+       r="1.3"
+       fill="#4a200a"
+       opacity="0.3"
+       id="circle18" />
+    <circle
+       cx="49"
+       cy="63"
+       r="1"
+       fill="#4a200a"
+       opacity="0.22"
+       id="circle19" />
+  </g>
+  <circle
+     cx="52"
+     cy="62"
+     r="12"
+     fill="none"
+     stroke="#7a4210"
+     stroke-width="1.6"
+     id="circle20" />
+</svg>

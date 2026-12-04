@@ -14,30 +14,23 @@ function createAuthStore() {
         /** Call on app start to restore session via refresh token */
         async init() {
             try {
-                const data = await fetch('/api/auth/refresh', {
-                    method: 'POST',
-                    credentials: 'include'
-                });
-                if (data.ok && data.status !== 204) {
-                    const json = await data.json();
-                    setAccessToken(json.access_token);
-                    const user = await authApi.me();
-                    set({ user, loading: false });
-                } else {
-                    set({ user: null, loading: false });
-                }
+                const user = (await authApi.restore()) ? await authApi.me() : null;
+                set({ user, loading: false });
             } catch {
                 set({ user: null, loading: false });
             }
         },
         async login(username_or_email: string, password: string) {
             const resp = await authApi.login(username_or_email, password);
-            setAccessToken(resp.access_token);
             update((s) => ({ ...s, user: resp.user }));
             return resp.user;
         },
         async logout() {
             await authApi.logout().catch(() => { });
+            set({ user: null, loading: false });
+        },
+        /** Forgets the user without contacting the server. */
+        reset() {
             setAccessToken(null);
             set({ user: null, loading: false });
         },

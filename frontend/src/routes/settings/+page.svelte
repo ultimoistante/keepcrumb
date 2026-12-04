@@ -1,6 +1,8 @@
 <script lang="ts">
     import AppShell from "$lib/components/app/AppShell.svelte";
+    import { platform } from "$platform";
     import AppearanceCard from "$lib/components/settings/AppearanceCard.svelte";
+    import ServerCard from "$lib/components/settings/ServerCard.svelte";
     import VaultCard from "$lib/components/settings/VaultCard.svelte";
     import * as Card from "$lib/components/ui/card";
     import { currentUser } from "$lib/stores/auth";
@@ -23,5 +25,6 @@
         </Card.Root>
         <AppearanceCard />
         <VaultCard />
+        {#if platform.server}<ServerCard />{/if}
     </div>
 </AppShell>

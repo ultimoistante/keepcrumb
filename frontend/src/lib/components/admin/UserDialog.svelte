@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { cn } from "$lib/utils";
+    import { fullscreenOnNarrow } from "../app/fullscreen";
     import { untrack } from "svelte";
     import { Button } from "$lib/components/ui/button";
     import { Checkbox } from "$lib/components/ui/checkbox";
@@ -60,7 +62,7 @@
 </script>
 
 <Dialog.Root {open} onOpenChange={(next) => !next && open && onclose()}>
-    <Dialog.Content class="max-h-[94vh] overflow-y-auto sm:max-w-md" interactOutsideBehavior="ignore">
+    <Dialog.Content class={cn("max-h-[94vh] overflow-y-auto sm:max-w-md content-start", fullscreenOnNarrow)} interactOutsideBehavior="ignore">
         <Dialog.Header>
             <Dialog.Title>{user ? `Edit user ${user.username}` : "New user"}</Dialog.Title>
         </Dialog.Header>

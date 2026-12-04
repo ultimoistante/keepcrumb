@@ -18,7 +18,7 @@
 </script>
 
 <main class="relative flex min-h-screen flex-col items-center justify-center gap-6 bg-sidebar px-4 py-10">
-    <div class="absolute right-4 top-4"><ThemeToggle /></div>
+    <div class="absolute top-[calc(1rem+var(--safe-top))] right-4"><ThemeToggle /></div>
     <img src="/logo.svg" alt="keepcrumb" class="h-12" />
     <Card.Root class="w-full max-w-sm shadow-md">
         <Card.Header class="space-y-1.5 text-center">

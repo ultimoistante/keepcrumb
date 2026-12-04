@@ -36,6 +36,13 @@
 /* Palette tokens (shadcn convention). Mode is the .dark class, palette is
    data-palette on <html>; "crumb" is the default and needs no attribute. */
 @layer base {
+    /* Space taken by system bars and notches. Capacitor sets --safe-area-inset-*
+       on Android WebViews whose env() values are wrong. */
+    :root {
+        --safe-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+        --safe-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    }
+
     :root, [data-palette="crumb"] {
         --background: hsl(60 9.1% 97.8%);
         --foreground: hsl(24 9.8% 10%);
