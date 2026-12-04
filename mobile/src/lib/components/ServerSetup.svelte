@@ -1,7 +1,8 @@
 <script lang="ts">
     import { validateServerUrl } from "$lib/serverUrl";
     import { createEventDispatcher } from "svelte";
-    import { setServerUrl } from "$lib/serverConfig";
+    import { getServerUrl, setServerUrl } from "$lib/serverConfig";
+    import { clearStoredRefreshToken, setAccessToken } from "$lib/api/client";
 
     const dispatch = createEventDispatcher<{ configured: void }>();
 
@@ -63,6 +64,12 @@
             return;
         }
         saving = true;
+        // Tokens belong to one server: never send them to a different one.
+        const previous = await getServerUrl();
+        if (previous && previous !== base) {
+            setAccessToken(null);
+            await clearStoredRefreshToken();
+        }
         await setServerUrl(base);
         saving = false;
         dispatch("configured");

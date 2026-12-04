@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 type ThemeMode = 'light' | 'dark' | 'system';
 type ResolvedTheme = 'light' | 'dark';
@@ -67,11 +67,8 @@ function createThemeStore() {
             subscribe: subscribeResolved
         },
         toggle() {
-            let currentMode: ThemeMode = 'system';
-            let currentResolved: ResolvedTheme = 'light';
-            subscribe((value) => (currentMode = value))();
-            const unsubResolved = subscribeResolved((value) => (currentResolved = value));
-            unsubResolved();
+            const currentMode = get<ThemeMode>({ subscribe });
+            const currentResolved = get<ResolvedTheme>({ subscribe: subscribeResolved });
             if (currentMode === 'system') {
                 apply(currentResolved === 'dark' ? 'light' : 'dark');
             } else {

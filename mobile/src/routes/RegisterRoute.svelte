@@ -18,7 +18,7 @@
         }
         loading = true;
         try {
-            await authApi.register({ username, email, password });
+            await authApi.register(username, email, password);
             success = true;
             setTimeout(() => push("/login"), 1500);
         } catch (e: unknown) {

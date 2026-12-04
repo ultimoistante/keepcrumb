@@ -12,6 +12,8 @@
     import TableCell from "@tiptap/extension-table-cell";
     import { attachments as attachmentsApi, type Attachment, type Note } from "$lib/api/client";
 
+    const HEADING_LEVELS = [1, 2, 3] as const;
+
     export let content: string = "";
     export let editable: boolean = true;
     export let placeholder: string = "Start writing…";
@@ -188,7 +190,7 @@
         const sel = editor?.state.selection;
         const hasSelection = sel && sel.from !== sel.to;
         if (hasSelection) {
-            editor?.chain().focus().setLink({ href, title: note.title }).run();
+            editor?.chain().focus().setLink({ href }).run();
         } else {
             // Insert a ProseMirror node, not an HTML string: the title is plain text.
             editor
@@ -351,7 +353,7 @@
             <span class="tb-sep" />
 
             <!-- Headings -->
-            {#each [1, 2, 3] as level}
+            {#each HEADING_LEVELS as level}
                 <button class="tb-btn tb-label" class:tb-active={editor.isActive("heading", { level })} title="Heading {level}" on:click={() => editor?.chain().focus().toggleHeading({ level }).run()} type="button">H{level}</button>
             {/each}
 

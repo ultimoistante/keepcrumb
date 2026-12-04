@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { browser } from '$app/environment';
 
 type ThemeMode = 'light' | 'dark' | 'system';
@@ -65,10 +65,8 @@ function createThemeStore() {
             subscribe: subscribeResolved
         },
         toggle() {
-            let currentMode: ThemeMode = 'system';
-            let currentResolved: ResolvedTheme = 'light';
-            subscribe((value) => (currentMode = value))();
-            subscribeResolved((value) => (currentResolved = value))();
+            const currentMode = get<ThemeMode>({ subscribe });
+            const currentResolved = get<ResolvedTheme>({ subscribe: subscribeResolved });
 
             if (currentMode === 'system') {
                 apply(currentResolved === 'dark' ? 'light' : 'dark');

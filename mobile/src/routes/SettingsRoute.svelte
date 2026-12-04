@@ -2,7 +2,7 @@
     import { auth as authApi, ApiError } from "$lib/api/client";
     import { authStore, currentUser } from "$lib/stores/auth";
     import { resolvedTheme, theme } from "$lib/stores/theme";
-    import { getServerUrl, setServerUrl } from "$lib/serverConfig";
+    import { getServerUrl } from "$lib/serverConfig";
     import ServerSetup from "$lib/components/ServerSetup.svelte";
 
     // Vault
@@ -94,9 +94,15 @@
         }
     }
 
-    function handleServerConfigured(e: CustomEvent<string>) {
-        serverUrl = e.detail;
-        setServerUrl(e.detail);
+    async function handleServerConfigured() {
+        // ServerSetup has already saved the URL. If it changed, the session was
+        // dropped: restart the app so it goes through the normal init flow.
+        const next = (await getServerUrl()) ?? "";
+        if (next !== serverUrl) {
+            window.location.hash = "";
+            window.location.reload();
+            return;
+        }
         editingServer = false;
     }
 </script>
