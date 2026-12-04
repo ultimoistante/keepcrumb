@@ -41,6 +41,23 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			if n, err := database.PurgeExpiredRefreshTokens(db); err != nil {
+				log.Printf("purge refresh tokens: %v", err)
+			} else if n > 0 {
+				log.Printf("purged %d expired refresh tokens", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+
 	errCh := make(chan error, 1)
 	go func() {
 		log.Printf("migajas API listening on %s", srv.Addr)
