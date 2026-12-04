@@ -353,7 +353,7 @@
                                 <div class="flex flex-col gap-1 text-sm">
                                     <div class="flex items-center gap-2">
                                         <span class="text-base">{att.mime_type.startsWith("audio/") ? "🎵" : att.mime_type.startsWith("image/") ? "🖼️" : att.mime_type.startsWith("video/") ? "🎬" : att.mime_type.includes("pdf") ? "📄" : "📎"}</span>
-                                        <a href={attachmentsApi.contentUrl(att.id)} class="text-sm hover:underline truncate flex-1" download={att.original_name} target="_blank" rel="noopener">{att.original_name}</a>
+                                        <button type="button" class="text-sm hover:underline truncate flex-1 text-left" on:click={() => attachmentsApi.download(att)}>{att.original_name}</button>
                                     </div>
                                     {#if att.mime_type.startsWith("image/")}
                                         {#if imageBlobUrls[att.id]}

@@ -576,7 +576,7 @@
                 <div class="flex items-start gap-2 text-sm">
                     <span class="text-base mt-0.5 shrink-0">{fileIcon(att.mime_type)}</span>
                     <div class="flex-1 min-w-0">
-                        <a href={attachmentsApi.contentUrl(att.id)} class="text-sm font-medium hover:underline truncate block" download={att.original_name} target="_blank" rel="noopener">{att.original_name}</a>
+                        <button type="button" class="text-sm font-medium hover:underline truncate block text-left" on:click={() => attachmentsApi.download(att)}>{att.original_name}</button>
                         <span class="text-xs text-muted-foreground">{formatSize(att.size)}</span>
                         {#if att.mime_type.startsWith("image/")}
                             {#if imageBlobUrls[att.id]}

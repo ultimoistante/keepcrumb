@@ -165,7 +165,7 @@ export class ApiError extends Error {
     }
 }
 
-async function requestFormData<T>(method: string, path: string, formData: FormData): Promise<T> {
+async function requestFormData<T>(method: string, path: string, formData: FormData, retry = true): Promise<T> {
     const base = await getBase();
     const headers: Record<string, string> = {
         'X-Client-Type': 'capacitor'
@@ -178,9 +178,9 @@ async function requestFormData<T>(method: string, path: string, formData: FormDa
         body: formData
     });
 
-    if (res.status === 401) {
+    if (res.status === 401 && retry) {
         const refreshed = await tryRefresh();
-        if (refreshed) return requestFormData<T>(method, path, formData);
+        if (refreshed) return requestFormData<T>(method, path, formData, false);
     }
 
     if (!res.ok) {
@@ -277,23 +277,17 @@ export const attachments = {
 
     delete: (id: string) => request<{ message: string }>('DELETE', `/attachments/${id}`),
 
-    contentUrl: async (id: string): Promise<string> => {
-        const base = await getBase();
-        return `${base}/attachments/${id}/content`;
-    },
-
-    async fetchBlobUrl(id: string): Promise<string> {
+    async fetchBlobUrl(id: string, retry = true): Promise<string> {
         const base = await getBase();
         const headers: Record<string, string> = { 'X-Client-Type': 'capacitor' };
         if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
         const res = await fetch(`${base}/attachments/${id}/content`, { headers });
-        if (res.status === 401) {
+        if (res.status === 401 && retry) {
             const refreshed = await tryRefresh();
-            if (refreshed) return attachments.fetchBlobUrl(id);
+            if (refreshed) return attachments.fetchBlobUrl(id, false);
         }
         if (!res.ok) throw new Error(`Failed to load attachment: ${res.status}`);
-        const blob = await res.blob();
-        return URL.createObjectURL(blob);
+        return URL.createObjectURL(await res.blob());
     }
 };
 

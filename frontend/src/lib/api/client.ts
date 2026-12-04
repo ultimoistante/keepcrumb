@@ -197,7 +197,7 @@ export const notes = {
 
 // ── Attachments ───────────────────────────────────────────────────────────────
 
-async function requestFormData<T>(method: string, path: string, formData: FormData): Promise<T> {
+async function requestFormData<T>(method: string, path: string, formData: FormData, retry = true): Promise<T> {
     const headers: Record<string, string> = {};
     if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
     // Do NOT set Content-Type — browser must set it with the multipart boundary
@@ -209,9 +209,9 @@ async function requestFormData<T>(method: string, path: string, formData: FormDa
         body: formData
     });
 
-    if (res.status === 401) {
+    if (res.status === 401 && retry) {
         const refreshed = await tryRefresh();
-        if (refreshed) return requestFormData<T>(method, path, formData);
+        if (refreshed) return requestFormData<T>(method, path, formData, false);
     }
 
     if (!res.ok) {
@@ -235,28 +235,32 @@ export const attachments = {
     delete: (id: string) =>
         request<{ message: string }>('DELETE', `/attachments/${id}`),
 
-    /** Returns the URL to stream/download an attachment (same-origin). */
-    contentUrl: (id: string) => `${BASE}/attachments/${id}/content`,
-
     /**
-     * Fetches an attachment content with the auth header and returns a
-     * revocable object URL (blob URL). The caller is responsible for
-     * calling URL.revokeObjectURL() when done.
+     * Fetches an attachment with the auth header and returns a blob URL.
+     * The caller must URL.revokeObjectURL() it when done.
      */
-    async fetchBlobUrl(id: string): Promise<string> {
+    async fetchBlobUrl(id: string, retry = true): Promise<string> {
         const headers: Record<string, string> = {};
         if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
-        const res = await fetch(`${BASE}/attachments/${id}/content`, {
-            headers,
-            credentials: 'include'
-        });
-        if (res.status === 401) {
+        const res = await fetch(`${BASE}/attachments/${id}/content`, { headers, credentials: 'include' });
+        if (res.status === 401 && retry) {
             const refreshed = await tryRefresh();
-            if (refreshed) return attachments.fetchBlobUrl(id);
+            if (refreshed) return attachments.fetchBlobUrl(id, false);
         }
         if (!res.ok) throw new Error(`Failed to load attachment: ${res.status}`);
-        const blob = await res.blob();
-        return URL.createObjectURL(blob);
+        return URL.createObjectURL(await res.blob());
+    },
+
+    /** Downloads an attachment through an authenticated fetch. */
+    async download(att: Attachment): Promise<void> {
+        const url = await attachments.fetchBlobUrl(att.id);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = att.original_name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
     }
 };
 
