@@ -7,6 +7,8 @@ export const platform: Platform = {
     credentials: 'include', // send the httpOnly refresh cookie
     session: null,
     server: null,
+    setDarkBars: null,
+    backButton: null,
     async saveFile(blob, name) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

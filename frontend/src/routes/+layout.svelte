@@ -7,6 +7,7 @@
     import { goto } from "$app/navigation";
     import { page } from "$app/stores";
     import { platform } from "$platform";
+    import { handleBack } from "$lib/platform/back";
     import AuthCard from "$lib/components/app/AuthCard.svelte";
     import ServerForm from "$lib/components/app/ServerForm.svelte";
     import { Button } from "$lib/components/ui/button";
@@ -28,6 +29,23 @@
     let ready = $derived($connection === "ready");
 
     onMount(start);
+
+    onMount(() =>
+        platform.backButton?.listen((canGoBack) =>
+            handleBack({
+                overlayOpen: !!document.querySelector(":is([role=dialog], [role=alertdialog], [role=menu])[data-state=open]"),
+                path: $page.url.pathname,
+                canGoBack,
+                // Dialogs and menus already close on Escape.
+                closeOverlay: () => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+                goBack: () => history.back(),
+                goHome: () => goto("/"),
+                exit: () => platform.backButton?.exit()
+            })
+        )
+    );
+
+    $effect(() => platform.setDarkBars?.($resolvedTheme === "dark"));
 
     // Route guard
     $effect(() => {

@@ -1,3 +1,5 @@
+import { App } from '@capacitor/app';
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Preferences } from '@capacitor/preferences';
@@ -34,6 +36,15 @@ export const platform: Platform = {
     server: {
         get: serverUrl,
         set: (url) => Preferences.set({ key: SERVER_KEY, value: url })
+    },
+    // The style names the background: "dark" gives light icons.
+    setDarkBars: (dark) => void SystemBars.setStyle({ style: dark ? SystemBarsStyle.Dark : SystemBarsStyle.Light }),
+    backButton: {
+        listen(handler) {
+            const listener = App.addListener('backButton', ({ canGoBack }) => handler(canGoBack));
+            return () => void listener.then((l) => l.remove());
+        },
+        exit: () => void App.exitApp()
     },
     async saveFile(blob, name) {
         // A WebView ignores download links: write the file and offer it to other apps.
