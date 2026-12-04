@@ -34,8 +34,8 @@
 </svelte:head>
 
 <div class="min-h-screen flex items-center justify-center bg-muted p-4">
-    <div class="rounded-lg border border-border shadow-sm bg-card w-full max-w-sm shadow-xl">
-        <div class="rounded-lg border border-border shadow-sm-body gap-5">
+    <div class="ui-card w-full max-w-sm p-6 shadow-xl">
+        <div class="flex flex-col gap-5">
             <div class="flex flex-col items-center gap-2 mb-2">
                 <img src="/logo.svg" alt="migajas" class="h-12" />
                 <h1 class="text-2xl font-bold">Create account</h1>
@@ -43,7 +43,7 @@
             </div>
 
             {#if success}
-                <div class="alert alert-success">
+                <div class="ui-notice-success">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" />
                     </svg>
@@ -51,39 +51,39 @@
                 </div>
             {:else}
                 <form on:submit|preventDefault={submit} class="flex flex-col gap-3">
-                    <label class="form-control">
-                        <div class="flex flex-col gap-1.5 py-1"><span class="flex flex-col gap-1.5-text">Username</span></div>
-                        <input type="text" placeholder="johndoe" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={username} autocomplete="username" required />
+                    <label class="ui-field">
+                        <span class="ui-label">Username</span>
+                        <input type="text" placeholder="johndoe" class="ui-input" bind:value={username} autocomplete="username" required />
                     </label>
 
-                    <label class="form-control">
-                        <div class="flex flex-col gap-1.5 py-1"><span class="flex flex-col gap-1.5-text">Email</span></div>
-                        <input type="email" placeholder="john@example.com" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={email} autocomplete="email" required />
+                    <label class="ui-field">
+                        <span class="ui-label">Email</span>
+                        <input type="email" placeholder="john@example.com" class="ui-input" bind:value={email} autocomplete="email" required />
                     </label>
 
-                    <label class="form-control">
-                        <div class="flex flex-col gap-1.5 py-1"><span class="flex flex-col gap-1.5-text">Password</span></div>
-                        <input type="password" placeholder="Min. 8 characters" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={password} autocomplete="new-password" required />
+                    <label class="ui-field">
+                        <span class="ui-label">Password</span>
+                        <input type="password" placeholder="Min. 8 characters" class="ui-input" bind:value={password} autocomplete="new-password" required />
                     </label>
 
-                    <label class="form-control">
-                        <div class="flex flex-col gap-1.5 py-1"><span class="flex flex-col gap-1.5-text">Confirm password</span></div>
-                        <input type="password" placeholder="Repeat password" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={confirmPassword} autocomplete="new-password" required />
+                    <label class="ui-field">
+                        <span class="ui-label">Confirm password</span>
+                        <input type="password" placeholder="Repeat password" class="ui-input" bind:value={confirmPassword} autocomplete="new-password" required />
                     </label>
 
                     {#if error}
-                        <div class="bg-destructive text-destructive-foreground px-4 py-3 rounded-md text-sm py-2">{error}</div>
+                        <div class="ui-error">{error}</div>
                     {/if}
 
-                    <button type="submit" class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center mt-1" disabled={loading}>
-                        {#if loading}<span class="loading loading-spinner loading-sm" />{/if}
+                    <button type="submit" class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 text-sm font-medium mt-1 disabled:opacity-50" disabled={loading}>
+                        {#if loading}<span class="ui-spinner h-4 w-4" />{/if}
                         Create account
                     </button>
                 </form>
 
                 <p class="text-center text-sm text-foreground/80">
                     Already have an account?
-                    <a href="/login" class="link link-primary font-medium">Sign in</a>
+                    <a href="/login" class="text-primary font-medium hover:underline">Sign in</a>
                 </p>
             {/if}
         </div>

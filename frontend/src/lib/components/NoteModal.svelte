@@ -362,7 +362,7 @@
                                             <img src={imageBlobUrls[att.id]} alt={att.original_name} class="max-h-32 rounded cursor-pointer object-cover hover:opacity-80 transition-opacity self-start" on:click={() => (previewImageId = att.id)} />
                                         {:else}
                                             <div class="flex items-center gap-1 text-xs text-muted-foreground">
-                                                <span class="loading loading-spinner loading-xs" />
+                                                <span class="ui-spinner h-3 w-3" />
                                                 Loading image…
                                             </div>
                                         {/if}
@@ -372,7 +372,7 @@
                                             <!-- svelte-ignore a11y-media-has-caption -->
                                             <audio controls class="w-40" src={audioBlobUrls[att.id]} />
                                         {:else}
-                                            <span class="loading loading-spinner loading-xs" />
+                                            <span class="ui-spinner h-3 w-3" />
                                         {/if}
                                     {/if}
                                 </div>
@@ -383,7 +383,7 @@
 
                 {#if editMode}
                     <!-- Color & tags (below editor) -->
-                    <div class="divider my-0">Style &amp; Tags</div>
+                    <div class="ui-divider">Style &amp; Tags</div>
 
                     <!-- Color picker -->
                     <div class="flex items-center gap-2">
@@ -430,7 +430,7 @@
                                             <ul class="max-h-40 overflow-y-auto p-1">
                                                 {#each tagSuggestions as s}
                                                     <li>
-                                                        <button class="w-full text-left px-2 py-1 hover:bg-base-300 rounded" on:mousedown|preventDefault={() => addTag(s)} type="button">
+                                                        <button class="w-full text-left px-2 py-1 hover:bg-card rounded" on:mousedown|preventDefault={() => addTag(s)} type="button">
                                                             {s.emoji ? s.emoji + " " : ""}{s.name}
                                                         </button>
                                                     </li>
@@ -443,7 +443,7 @@
                                                 <div class="flex items-center gap-1">
                                                     <!-- Emoji button -->
                                                     <button type="button" class="h-8 px-2 rounded-md inline-flex items-center justify-center text-xs btn-ghost w-9 px-0 text-base leading-none shrink-0" title="Pick emoji" on:mousedown|preventDefault={() => (showEmojiPicker = !showEmojiPicker)}>{newTagEmoji || "😀"}</button>
-                                                    <button class="flex-1 text-left py-1 px-1 hover:bg-base-300 rounded text-primary text-xs" on:mousedown|preventDefault={createAndAddTag} type="button">
+                                                    <button class="flex-1 text-left py-1 px-1 hover:bg-card rounded text-primary text-xs" on:mousedown|preventDefault={createAndAddTag} type="button">
                                                         + Create "{tagInput.trim()}"
                                                     </button>
                                                 </div>
@@ -479,10 +479,10 @@
 
                 {#if editMode}
                     <!-- Secret toggle (available for both new and existing notes) -->
-                    <div class="divider my-0">Security</div>
+                    <div class="ui-divider">Security</div>
 
                     {#if !hasVault}
-                        <div class="alert alert-warning text-sm">
+                        <div class="ui-notice-warning">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" /><path d="M12 9v4m0 4h.01" />
                             </svg>
@@ -505,8 +505,8 @@
 
                         {#if isSecret || note?.is_secret}
                             <div>
-                                <label class="flex flex-col gap-1.5 pb-1" for="cred-input">
-                                    <span class="flex flex-col gap-1.5-text text-sm">
+                                <label class="block pb-1.5" for="cred-input">
+                                    <span class="ui-label">
                                         {#if secretStateChanged}
                                             {isSecret ? "Enter vault credential to encrypt this note" : "Enter vault credential to decrypt and un-secret this note"}
                                         {:else}
@@ -514,7 +514,7 @@
                                         {/if}
                                     </span>
                                 </label>
-                                <input id="cred-input" type="password" placeholder="Vault PIN or password" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm w-full" bind:value={credential} autocomplete="off" />
+                                <input id="cred-input" type="password" placeholder="Vault PIN or password" class="ui-input" bind:value={credential} autocomplete="off" />
                                 {#if secretStateChanged && isSecret}
                                     <p class="text-xs text-foreground/80 mt-1">The note body will be encrypted on the server with your vault key. Attachments are not encrypted.</p>
                                 {/if}
@@ -524,7 +524,7 @@
                 {/if}
 
                 {#if error}
-                    <div class="bg-destructive text-destructive-foreground px-4 py-3 rounded-md text-sm">{error}</div>
+                    <div class="ui-error">{error}</div>
                 {/if}
             </div>
 
@@ -543,9 +543,9 @@
                     {:else}
                         <button class="h-9 px-3 rounded-md hover:bg-muted text-sm inline-flex items-center justify-center" on:click={close} type="button">Cancel</button>
                     {/if}
-                    <button class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center" on:click={save} disabled={saving || (!note && isSecret && (!hasVault || !credential)) || (secretStateChanged && !credential)} type="button">
+                    <button class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 disabled:opacity-50" on:click={save} disabled={saving || (!note && isSecret && (!hasVault || !credential)) || (secretStateChanged && !credential)} type="button">
                         {#if saving}
-                            <span class="loading loading-spinner loading-xs" />
+                            <span class="ui-spinner h-3 w-3" />
                         {/if}
                         {note ? "Save changes" : "Create note"}
                     </button>

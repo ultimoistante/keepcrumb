@@ -51,8 +51,8 @@
 </script>
 
 <div class="min-h-screen flex items-center justify-center bg-muted p-4">
-    <div class="rounded-lg border border-border shadow-sm bg-card shadow-xl w-full max-w-md">
-        <div class="rounded-lg border border-border shadow-sm-body gap-6">
+    <div class="rounded-xl border border-border bg-card w-full max-w-md shadow-xl p-6">
+        <div class="flex flex-col gap-6">
             <!-- Logo / title -->
             <div class="text-center">
                 <div class="flex items-center justify-center gap-2 mb-2">
@@ -71,60 +71,62 @@
 
             <form on:submit|preventDefault={initialize} class="flex flex-col gap-4">
                 <!-- Setup token -->
-                <div class="form-control">
-                    <label class="flex flex-col gap-1.5 pb-1" for="setup-token">
-                        <span class="font-medium">Setup token</span>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-sm font-medium" for="setup-token">
+                        <span>Setup token</span>
                     </label>
-                    <input id="setup-token" type="text" placeholder="Printed in the server log at first start" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono" bind:value={setupToken} autocomplete="off" required />
+                    <input id="setup-token" type="text" placeholder="Printed in the server log at first start" class="h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35" bind:value={setupToken} autocomplete="off" required />
                 </div>
 
                 <!-- Username -->
-                <div class="form-control">
-                    <label class="flex flex-col gap-1.5 pb-1" for="username">
-                        <span class="flex flex-col gap-1.5-text font-medium">Username</span>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-sm font-medium" for="username">
+                        <span>Username</span>
                     </label>
-                    <input id="username" type="text" placeholder="admin" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={username} autocomplete="username" required />
+                    <input id="username" type="text" placeholder="admin" class="h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35" bind:value={username} autocomplete="username" required />
                 </div>
 
                 <!-- Email -->
-                <div class="form-control">
-                    <label class="flex flex-col gap-1.5 pb-1" for="email">
-                        <span class="flex flex-col gap-1.5-text font-medium">Email</span>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-sm font-medium" for="email">
+                        <span>Email</span>
                     </label>
-                    <input id="email" type="email" placeholder="admin@example.com" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={email} autocomplete="email" required />
+                    <input id="email" type="email" placeholder="admin@example.com" class="h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35" bind:value={email} autocomplete="email" required />
                 </div>
 
                 <!-- Password -->
-                <div class="form-control">
-                    <label class="flex flex-col gap-1.5 pb-1" for="password">
-                        <span class="flex flex-col gap-1.5-text font-medium">Password</span>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-sm font-medium" for="password">
+                        <span>Password</span>
                     </label>
-                    <input id="password" type="password" placeholder="At least 8 characters" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={password} autocomplete="new-password" required />
+                    <input id="password" type="password" placeholder="At least 8 characters" class="h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35" bind:value={password} autocomplete="new-password" required />
                 </div>
 
                 <!-- Confirm Password -->
-                <div class="form-control">
-                    <label class="flex flex-col gap-1.5 pb-1" for="confirm-password">
-                        <span class="flex flex-col gap-1.5-text font-medium">Confirm password</span>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-sm font-medium" for="confirm-password">
+                        <span>Confirm password</span>
                     </label>
-                    <input id="confirm-password" type="password" placeholder="Repeat password" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm" bind:value={confirmPassword} autocomplete="new-password" required />
+                    <input id="confirm-password" type="password" placeholder="Repeat password" class="h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35" bind:value={confirmPassword} autocomplete="new-password" required />
                 </div>
 
                 <!-- Self-registration toggle -->
-                <div class="divider my-0">User settings</div>
-                <label class="flex flex-col gap-1.5 cursor-pointer justify-start gap-3 p-0">
-                    <input type="checkbox" class="toggle toggle-primary toggle-sm" bind:checked={allowSelfReg} />
-                    <span class="flex flex-col gap-1.5-text">Allow users to self-register</span>
-                </label>
-                <p class="text-xs text-muted-foreground -mt-2">If enabled, anyone can create an account. If disabled, only the admin can manage users.</p>
+                <div class="border-t border-border pt-4 flex flex-col gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">User settings</span>
+                    <label class="flex items-center gap-3 cursor-pointer">
+                        <input type="checkbox" class="h-4 w-4 shrink-0 accent-primary cursor-pointer" bind:checked={allowSelfReg} aria-describedby="self-reg-help" />
+                        <span class="text-sm font-medium">Allow users to self-register</span>
+                    </label>
+                    <p id="self-reg-help" class="text-xs text-muted-foreground pl-7">If enabled, anyone can create an account. If disabled, only the admin can manage users.</p>
+                </div>
 
                 {#if error}
                     <div class="bg-destructive text-destructive-foreground px-4 py-3 rounded-md text-sm">{error}</div>
                 {/if}
 
-                <button type="submit" class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center" disabled={loading}>
+                <button type="submit" class="h-10 px-4 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 transition-colors" disabled={loading}>
                     {#if loading}
-                        <span class="loading loading-spinner loading-sm" />
+                        <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
                     {/if}
                     Initialize migajas
                 </button>

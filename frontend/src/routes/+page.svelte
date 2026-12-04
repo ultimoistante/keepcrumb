@@ -290,7 +290,7 @@
                             <!-- Name input -->
                             <input
                                 type="text"
-                                class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm flex-1 min-w-0"
+                                class="ui-input flex-1 min-w-0"
                                 bind:value={editingTagName}
                                 on:keydown={(e) => {
                                     if (e.key === "Enter") {
@@ -498,8 +498,8 @@
 
             <div class="flex justify-end gap-2 mt-1">
                 <button class="h-9 px-3 rounded-md hover:bg-muted text-sm inline-flex items-center justify-center" on:click={() => (deleteNoteTarget = null)} type="button">Cancel</button>
-                <button class="h-10 px-4 py-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-md inline-flex items-center justify-center" on:click={confirmDeleteNote} disabled={deleteNoteSaving} type="button">
-                    {#if deleteNoteSaving}<span class="loading loading-spinner loading-xs" />{/if}
+                <button class="h-10 px-4 py-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-md inline-flex items-center justify-center gap-2 disabled:opacity-50" on:click={confirmDeleteNote} disabled={deleteNoteSaving} type="button">
+                    {#if deleteNoteSaving}<span class="ui-spinner h-3 w-3" />{/if}
                     Delete note
                 </button>
             </div>
@@ -520,7 +520,7 @@
                     This tag will be removed from
                     <strong>{deleteTagAffectedNotes.length} note{deleteTagAffectedNotes.length > 1 ? "s" : ""}</strong>. The notes themselves will <em>not</em> be deleted:
                 </p>
-                <ul class="text-sm border border-border rounded-lg divide-y divide-base-300 max-h-52 overflow-y-auto">
+                <ul class="text-sm border border-border rounded-lg divide-y divide-border max-h-52 overflow-y-auto">
                     {#each deleteTagAffectedNotes as n (n.id)}
                         <li class="px-3 py-2 flex items-center gap-2">
                             {#if n.is_secret}
@@ -542,8 +542,8 @@
 
             <div class="flex justify-end gap-2 mt-1">
                 <button class="h-9 px-3 rounded-md hover:bg-muted text-sm inline-flex items-center justify-center" on:click={() => (deleteTagTarget = null)} type="button">Cancel</button>
-                <button class="h-10 px-4 py-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-md inline-flex items-center justify-center" on:click={confirmDeleteTag} disabled={deleteTagSaving} type="button">
-                    {#if deleteTagSaving}<span class="loading loading-spinner loading-xs" />{/if}
+                <button class="h-10 px-4 py-2 bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-md inline-flex items-center justify-center gap-2 disabled:opacity-50" on:click={confirmDeleteTag} disabled={deleteTagSaving} type="button">
+                    {#if deleteTagSaving}<span class="ui-spinner h-3 w-3" />{/if}
                     Delete tag
                 </button>
             </div>

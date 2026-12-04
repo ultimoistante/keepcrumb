@@ -370,14 +370,14 @@
             {/if}
         </div>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Headings -->
         {#each HEADING_LEVELS as level}
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 font-bold" class:btn-active={editor.isActive("heading", { level })} title="Heading {level}" on:click={() => editor?.chain().focus().toggleHeading({ level }).run()} type="button">H{level}</button>
         {/each}
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Bold -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 font-bold" class:btn-active={editor.isActive("bold")} title="Bold" on:click={() => editor?.chain().focus().toggleBold().run()} type="button">B</button>
@@ -388,7 +388,7 @@
         <!-- Strikethrough -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 line-through" class:btn-active={editor.isActive("strike")} title="Strikethrough" on:click={() => editor?.chain().focus().toggleStrike().run()} type="button">S</button>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Link -->
         <div class="relative">
@@ -400,7 +400,7 @@
             </button>
             {#if showLinkInput}
                 <div class="absolute left-0 top-8 z-50 flex gap-1 bg-card border border-border rounded-xl shadow-xl p-2 w-64">
-                    <input class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm flex-1" placeholder="https://…" bind:value={linkUrl} on:keydown={(e) => e.key === "Enter" && applyLink()} autofocus />
+                    <input class="ui-input flex-1" placeholder="https://…" bind:value={linkUrl} on:keydown={(e) => e.key === "Enter" && applyLink()} autofocus />
                     <button class="h-10 px-4 py-2 bg-primary text-primary-foreground hover:bg-primary/90 rounded-md inline-flex items-center justify-center" on:click={applyLink} type="button">OK</button>
                 </div>
                 <!-- svelte-ignore a11y-no-static-element-interactions -->
@@ -408,7 +408,7 @@
             {/if}
         </div>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Bullet list -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" class:btn-active={editor.isActive("bulletList")} title="Bullet list" on:click={() => editor?.chain().focus().toggleBulletList().run()} type="button">
@@ -440,7 +440,7 @@
             </svg>
         </button>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Table -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" class:btn-active={editor.isActive("table")} title="Insert table" on:click={insertTable} type="button">
@@ -453,7 +453,7 @@
             </svg>
         </button>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Inline code -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 font-mono" class:btn-active={editor.isActive("code")} title="Inline code" on:click={() => editor?.chain().focus().toggleCode().run()} type="button">&lt;/&gt;</button>
@@ -461,7 +461,7 @@
         <!-- Code block -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 font-mono text-xs" class:btn-active={editor.isActive("codeBlock")} title="Code block" on:click={() => editor?.chain().focus().toggleCodeBlock().run()} type="button">```</button>
 
-        <span class="w-px h-5 bg-base-300 mx-0.5" />
+        <span class="w-px h-5 bg-border mx-0.5" />
 
         <!-- Blockquote -->
         <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" class:btn-active={editor.isActive("blockquote")} title="Blockquote" on:click={() => editor?.chain().focus().toggleBlockquote().run()} type="button">❝</button>
@@ -494,11 +494,11 @@
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().addColumnBefore().run()} type="button">+Col←</button>
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().addColumnAfter().run()} type="button">+Col→</button>
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().deleteColumn().run()} type="button">−Col</button>
-            <span class="w-px h-4 bg-base-300 mx-0.5" />
+            <span class="w-px h-4 bg-border mx-0.5" />
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().addRowBefore().run()} type="button">+Row↑</button>
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().addRowAfter().run()} type="button">+Row↓</button>
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5" on:click={() => editor?.chain().focus().deleteRow().run()} type="button">−Row</button>
-            <span class="w-px h-4 bg-base-300 mx-0.5" />
+            <span class="w-px h-4 bg-border mx-0.5" />
             <button class="h-8 w-8 rounded-md hover:bg-muted p-0 inline-flex items-center justify-center px-1.5 text-destructive" on:click={() => editor?.chain().focus().deleteTable().run()} type="button">✕ Table</button>
         </div>
     {/if}
@@ -521,8 +521,8 @@
             </button>
             {#if showNoteRefPicker}
                 <div class="absolute bottom-9 left-0 z-50 bg-card border border-border rounded-xl shadow-xl w-64 flex flex-col max-h-60">
-                    <div class="p-2 border-b border-base-200">
-                        <input class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm w-full" placeholder="Search notes…" bind:value={noteRefSearch} autofocus />
+                    <div class="p-2 border-b border-border">
+                        <input class="ui-input" placeholder="Search notes…" bind:value={noteRefSearch} autofocus />
                     </div>
                     <div class="overflow-y-auto flex-1">
                         {#if filteredNotes.length === 0}
@@ -543,7 +543,7 @@
         <input type="file" class="hidden" bind:this={fileInput} on:change={handleFileSelected} />
         <button class="h-8 px-2 rounded-md border border-border bg-card/80 hover:bg-muted inline-flex items-center justify-center gap-1.5 text-xs disabled:opacity-60" title="Attach file" on:click={() => fileInput.click()} type="button" disabled={uploading}>
             {#if uploading}
-                <span class="loading loading-spinner loading-xs" />
+                <span class="ui-spinner h-3 w-3" />
                 Uploading…
             {:else}
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -587,7 +587,7 @@
                                 <img src={imageBlobUrls[att.id]} alt={att.original_name} class="mt-1 max-h-24 rounded cursor-pointer object-cover hover:opacity-80 transition-opacity" on:click={() => (previewImageId = att.id)} />
                             {:else}
                                 <div class="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-                                    <span class="loading loading-spinner loading-xs" />
+                                    <span class="ui-spinner h-3 w-3" />
                                     Loading image…
                                 </div>
                             {/if}
@@ -598,7 +598,7 @@
                                 <audio controls class="w-full mt-1" src={audioBlobUrls[att.id]} />
                             {:else}
                                 <div class="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
-                                    <span class="loading loading-spinner loading-xs" />
+                                    <span class="ui-spinner h-3 w-3" />
                                     Loading audio…
                                 </div>
                             {/if}
@@ -648,7 +648,7 @@
     :global(.ProseMirror p.is-editor-empty:first-child::before) {
         content: attr(data-placeholder);
         float: left;
-        color: oklch(var(--bc) / 0.3);
+        color: hsl(var(--muted-foreground));
         pointer-events: none;
         height: 0;
     }
@@ -675,21 +675,21 @@
         table-layout: fixed;
     }
     :global(.ProseMirror table td, .ProseMirror table th) {
-        border: 1px solid oklch(var(--bc) / 0.2);
+        border: 1px solid hsl(var(--border));
         padding: 0.3rem 0.5rem;
         min-width: 2rem;
         vertical-align: top;
     }
     :global(.ProseMirror table th) {
-        background: oklch(var(--b2));
+        background: hsl(var(--muted));
         font-weight: 600;
     }
     :global(.ProseMirror .note-link) {
-        color: oklch(var(--p));
+        color: hsl(var(--primary));
         text-decoration: underline;
         cursor: pointer;
     }
     :global(.selectedCell) {
-        background: oklch(var(--p) / 0.1);
+        background: hsl(var(--primary) / 0.1);
     }
 </style>
