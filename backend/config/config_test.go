@@ -33,3 +33,29 @@ func TestParseCIDRs(t *testing.T) {
 		t.Fatal("expected error")
 	}
 }
+
+func TestIsOriginAllowed(t *testing.T) {
+	c := &Config{FrontendURL: "https://notes.example.com", AdditionalAllowedOrigins: "http://localhost:5174"}
+	cases := map[string]bool{
+		"https://notes.example.com":      true,
+		"HTTPS://NOTES.EXAMPLE.COM":      true,
+		"https://notes.example.com/":     true,
+		"capacitor://localhost":          true,
+		"http://localhost":               true,
+		"https://localhost":              true,
+		"http://localhost:5174":          true,
+		"http://localhost:9999":          false,
+		"http://localhost.evil.com":      false,
+		"capacitor://localhost.evil.com": false,
+		"https://notes.example.com.evil": false,
+		"https://user@notes.example.com": false,
+		"https://notes.example.com/x":    false,
+		"null":                           false,
+		"":                               false,
+	}
+	for origin, want := range cases {
+		if got := c.IsOriginAllowed(nil, origin); got != want {
+			t.Errorf("IsOriginAllowed(%q)=%v, want %v", origin, got, want)
+		}
+	}
+}

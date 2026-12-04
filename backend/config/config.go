@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -50,32 +51,43 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// AllowedOrigins returns the full slice of CORS-allowed origins.
+// AllowedOrigins returns every CORS-allowed origin. Capacitor WebView origins
+// are always included so the mobile app works out of the box:
+// Android uses http(s)://localhost depending on androidScheme, iOS capacitor://localhost.
 func (c *Config) AllowedOrigins() []string {
-	// Always include Capacitor origins so Android/iOS apps work out of the box.
-	origins := []string{c.FrontendURL, "http://localhost", "capacitor://localhost"}
+	origins := []string{c.FrontendURL, "http://localhost", "https://localhost", "capacitor://localhost"}
 	for _, o := range strings.Split(c.AdditionalAllowedOrigins, ",") {
-		o = strings.TrimSpace(o)
-		if o != "" {
+		if o = strings.TrimSpace(o); o != "" {
 			origins = append(origins, o)
 		}
 	}
 	return origins
 }
 
-// IsOriginAllowed is the AllowOriginFunc used by the CORS middleware.
-// It does a case-insensitive exact match against every configured origin,
-// and also accepts any http://localhost:* origin for Capacitor's internal server.
-func (c *Config) IsOriginAllowed(r *http.Request, origin string) bool {
-	origin = strings.ToLower(strings.TrimSpace(origin))
-	for _, o := range c.AllowedOrigins() {
-		if strings.ToLower(o) == origin {
+// IsOriginAllowed is the AllowOriginFunc for the CORS middleware: exact
+// scheme+host+port match against AllowedOrigins, nothing else.
+func (c *Config) IsOriginAllowed(_ *http.Request, origin string) bool {
+	o, ok := normalizeOrigin(origin)
+	if !ok {
+		return false
+	}
+	for _, a := range c.AllowedOrigins() {
+		if n, ok := normalizeOrigin(a); ok && n == o {
 			return true
 		}
 	}
-	// Accept any localhost origin so Capacitor (which may pick an internal port)
-	// always works regardless of what port the WebView uses.
-	return strings.HasPrefix(origin, "http://localhost") || strings.HasPrefix(origin, "capacitor://localhost")
+	return false
+}
+
+// normalizeOrigin returns lowercase "scheme://host[:port]", rejecting values
+// that carry userinfo, a path other than "/", a query or a fragment.
+func normalizeOrigin(s string) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil || u.Scheme == "" || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return "", false
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host), true
 }
 
 func getEnv(key, fallback string) string {
