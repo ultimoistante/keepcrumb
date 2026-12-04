@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { auth as authApi } from "$lib/api/client";
+    import { auth as authApi, ApiError } from "$lib/api/client";
     import { authStore, currentUser } from "$lib/stores/auth";
     import { resolvedTheme, theme } from "$lib/stores/theme";
     import { getServerUrl, setServerUrl } from "$lib/serverConfig";
@@ -44,8 +44,8 @@
         vaultLoading = true;
         try {
             if ($currentUser?.has_vault) {
-                await authApi.rotateVault(vaultType, oldCredential, vaultCredential);
-                vaultSuccess = "Vault credential updated. All secret notes have been re-encrypted.";
+                await authApi.setVaultCredential(vaultType, oldCredential, vaultCredential);
+                vaultSuccess = `Vault ${vaultType === "pin" ? "PIN" : "password"} updated. Both PIN and password unlock the same notes.`;
             } else {
                 await authApi.setupVault(vaultType, vaultCredential);
                 vaultSuccess = "Vault credential saved successfully!";
@@ -59,6 +59,38 @@
             vaultError = e instanceof Error ? e.message : "Failed to save vault credential";
         } finally {
             vaultLoading = false;
+        }
+    }
+
+    // Legacy (v1) vault upgrade
+    let migratePin = "";
+    let migratePassword = "";
+    let migrateForce = false;
+    let migrateUnreadable = 0;
+    let migrateLoading = false;
+    let migrateError = "";
+
+    async function migrateVault() {
+        migrateError = "";
+        migrateLoading = true;
+        try {
+            const res = await authApi.migrateVault(migratePin, migratePassword, migrateForce);
+            vaultSuccess =
+                res.unreadable_notes > 0
+                    ? `Vault upgraded. ${res.unreadable_notes} note(s) encrypted with an older credential remain locked.`
+                    : "Vault upgraded. PIN and password now unlock the same notes.";
+            migratePin = "";
+            migratePassword = "";
+            migrateForce = false;
+            migrateUnreadable = 0;
+            authStore.setUser(await authApi.me());
+        } catch (e: unknown) {
+            if (e instanceof ApiError && typeof e.data.unreadable_notes === "number") {
+                migrateUnreadable = e.data.unreadable_notes;
+            }
+            migrateError = e instanceof Error ? e.message : "Failed to upgrade vault";
+        } finally {
+            migrateLoading = false;
         }
     }
 
@@ -146,12 +178,41 @@
                         <strong>separate</strong> from your login password.
                     </p>
 
+                    {#if $currentUser?.vault_needs_migration}
+                        <div class="info-banner info-blue">
+                            <span>Your vault uses an older format. Enter your current credentials once to upgrade it. Until then, secret notes cannot be opened.</span>
+                        </div>
+                        {#if $currentUser.vault_has_pin}
+                            <div class="field">
+                                <label class="field-label" for="migrate-pin">Current PIN</label>
+                                <input id="migrate-pin" type="password" inputmode="numeric" class="field-input" placeholder="••••" bind:value={migratePin} autocomplete="off" />
+                            </div>
+                        {/if}
+                        {#if $currentUser.vault_has_password}
+                            <div class="field">
+                                <label class="field-label" for="migrate-pass">Current vault password</label>
+                                <input id="migrate-pass" type="password" class="field-input" placeholder="••••••••" bind:value={migratePassword} autocomplete="off" />
+                            </div>
+                        {/if}
+                        {#if migrateUnreadable > 0}
+                            <label class="field">
+                                <span><input type="checkbox" bind:checked={migrateForce} /> Continue anyway. {migrateUnreadable} unreadable note(s) will stay locked.</span>
+                            </label>
+                        {/if}
+                        {#if migrateError}
+                            <div class="alert alert-error">{migrateError}</div>
+                        {/if}
+                        <button class="btn-primary" on:click={migrateVault} disabled={migrateLoading || ($currentUser.vault_has_pin && !migratePin) || ($currentUser.vault_has_password && !migratePassword) || (migrateUnreadable > 0 && !migrateForce)} type="button">
+                            {#if migrateLoading}<span class="spinner" />{/if}
+                            Upgrade vault
+                        </button>
+                    {:else}
                     {#if $currentUser?.has_vault}
                         <div class="info-banner info-green">
                             <svg xmlns="http://www.w3.org/2000/svg" class="info-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                             </svg>
-                            <span>Changing your credential will automatically re-encrypt all secret notes. Enter your current credential to authorise.</span>
+                            <span>Set or replace your PIN or vault password. Authorise the change with any credential you already have. Secret notes are not re-encrypted.</span>
                         </div>
                     {:else}
                         <div class="info-banner info-blue">
@@ -174,9 +235,9 @@
                     {#if $currentUser?.has_vault}
                         <div class="field">
                             <label class="field-label" for="vault-old">
-                                Current {vaultType === "pin" ? "PIN" : "vault password"}
+                                Current PIN or vault password
                             </label>
-                            <input id="vault-old" type="password" class="field-input" placeholder={vaultType === "pin" ? "••••" : "••••••••"} bind:value={oldCredential} autocomplete="current-password" inputmode={vaultType === "pin" ? "numeric" : "text"} />
+                            <input id="vault-old" type="password" class="field-input" placeholder={vaultType === "pin" ? "••••" : "••••••••"} bind:value={oldCredential} autocomplete="current-password" inputmode="text" />
                         </div>
                     {/if}
 
@@ -207,6 +268,7 @@
                         {/if}
                         {$currentUser?.has_vault ? "Update vault credential" : "Set vault credential"}
                     </button>
+                    {/if}
                 </div>
             </section>
 
