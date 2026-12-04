@@ -13,11 +13,13 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-const bcryptCost = 12
+// BcryptCost is the bcrypt work factor. It is a variable only so tests can
+// lower it; production code must never change it.
+var BcryptCost = 12
 
 // HashPassword returns a bcrypt hash of the password.
 func HashPassword(password string) (string, error) {
-	b, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
+	b, err := bcrypt.GenerateFromPassword([]byte(password), BcryptCost)
 	return string(b), err
 }
 

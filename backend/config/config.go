@@ -17,6 +17,8 @@ type Config struct {
 	RefreshTokenTTL          int // days
 	FrontendURL              string
 	AdditionalAllowedOrigins string // comma-separated extra CORS origins (e.g. capacitor://localhost)
+	AuthRateLimitPerMin      int    // requests/minute per IP on public auth endpoints
+	APIRateLimitPerMin       int    // requests/minute per IP on authenticated endpoints
 }
 
 func Load() *Config {
@@ -30,6 +32,8 @@ func Load() *Config {
 		RefreshTokenTTL:          getEnvInt("REFRESH_TOKEN_TTL_DAYS", 7),
 		FrontendURL:              getEnv("FRONTEND_URL", "http://localhost:5173"),
 		AdditionalAllowedOrigins: getEnv("ADDITIONAL_ALLOWED_ORIGINS", ""),
+		AuthRateLimitPerMin:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
+		APIRateLimitPerMin:       getEnvInt("API_RATE_LIMIT_PER_MIN", 200),
 	}
 }
 
