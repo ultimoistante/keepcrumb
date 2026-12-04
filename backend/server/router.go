@@ -27,8 +27,8 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 
 	r := chi.NewRouter()
 
+	r.Use(middleware.RealIP(cfg.TrustedProxies))
 	r.Use(chiMiddleware.RequestID)
-	r.Use(chiMiddleware.RealIP)
 	r.Use(chiMiddleware.Logger)
 	r.Use(chiMiddleware.Recoverer)
 	r.Use(chiMiddleware.Timeout(30 * time.Second))

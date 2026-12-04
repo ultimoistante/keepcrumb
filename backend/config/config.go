@@ -2,6 +2,8 @@ package config
 
 import (
 	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -9,6 +11,7 @@ import (
 )
 
 type Config struct {
+	TrustedProxies           []*net.IPNet
 	Port                     string
 	DatabasePath             string
 	AttachmentsDir           string
@@ -39,6 +42,11 @@ func Load() (*Config, error) {
 	if len(cfg.JWTSecret) < minSecretLen {
 		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")
 	}
+	proxies, err := parseCIDRs(os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return nil, err
+	}
+	cfg.TrustedProxies = proxies
 	return cfg, nil
 }
 
@@ -84,4 +92,28 @@ func getEnvInt(key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// parseCIDRs parses a comma-separated CIDR list; bare IPs get a /32 or /128.
+func parseCIDRs(s string) ([]*net.IPNet, error) {
+	var out []*net.IPNet
+	for _, part := range strings.Split(s, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if !strings.Contains(part, "/") {
+			if ip := net.ParseIP(part); ip != nil && ip.To4() != nil {
+				part += "/32"
+			} else {
+				part += "/128"
+			}
+		}
+		_, n, err := net.ParseCIDR(part)
+		if err != nil {
+			return nil, fmt.Errorf("TRUSTED_PROXIES: invalid entry %q: %w", part, err)
+		}
+		out = append(out, n)
+	}
+	return out, nil
 }
