@@ -150,7 +150,10 @@ func (h *NotesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Tags != nil {
-		_ = h.setNoteTags(id, *req.Tags)
+		if err := h.setNoteTags(userID, id, *req.Tags); err != nil {
+			jsonError(w, http.StatusInternalServerError, "failed to save tags")
+			return
+		}
 	}
 
 	note, _ := h.getNote(id, userID)
@@ -263,7 +266,10 @@ func (h *NotesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Tags != nil {
-		_ = h.setNoteTags(noteID, *req.Tags)
+		if err := h.setNoteTags(userID, noteID, *req.Tags); err != nil {
+			jsonError(w, http.StatusInternalServerError, "failed to save tags")
+			return
+		}
 	}
 
 	updated, _ := h.getNote(noteID, userID)
@@ -366,17 +372,27 @@ func (h *NotesHandler) getNoteTags(noteID string) []models.TagPublic {
 	return tags
 }
 
-// setNoteTags replaces all tag associations for the given note.
-func (h *NotesHandler) setNoteTags(noteID string, tagIDs []string) error {
-	if _, err := h.db.Exec(`DELETE FROM note_tags WHERE note_id=?`, noteID); err != nil {
+// setNoteTags replaces the note's tags atomically. Tag IDs that do not
+// belong to userID are silently ignored.
+func (h *NotesHandler) setNoteTags(userID, noteID string, tagIDs []string) error {
+	tx, err := h.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if _, err := tx.Exec(`DELETE FROM note_tags WHERE note_id=?`, noteID); err != nil {
 		return err
 	}
 	for _, tagID := range tagIDs {
-		if _, err := h.db.Exec(`INSERT OR IGNORE INTO note_tags (note_id, tag_id) VALUES (?,?)`, noteID, tagID); err != nil {
+		if _, err := tx.Exec(
+			`INSERT OR IGNORE INTO note_tags (note_id, tag_id)
+			 SELECT ?, id FROM tags WHERE id=? AND user_id=?`,
+			noteID, tagID, userID,
+		); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 const encVersionDEK = 2
