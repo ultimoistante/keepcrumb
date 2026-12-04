@@ -63,6 +63,10 @@ func (h *TagsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusUnprocessableEntity, "tag name is required")
 		return
 	}
+	if err := validateTag(req.Name, req.Emoji); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 
 	id, err := utils.RandomID(16)
 	if err != nil {
@@ -126,6 +130,10 @@ func (h *TagsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Emoji != nil {
 		tag.Emoji = *req.Emoji
+	}
+	if err := validateTag(tag.Name, tag.Emoji); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
+		return
 	}
 
 	_, err = h.db.Exec(`UPDATE tags SET name=?, emoji=? WHERE id=? AND user_id=?`,

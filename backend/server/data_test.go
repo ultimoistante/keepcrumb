@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"migajas/backend/internal/testenv"
@@ -32,4 +33,35 @@ func TestCannotAttachForeignTags(t *testing.T) {
 	if n := testenv.Decode[noteWithTags](t, resp); len(n.Tags) != 0 {
 		t.Fatalf("foreign tag attached: %+v", n.Tags)
 	}
+}
+
+func TestNoteAndTagInputLimits(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	tok := testenv.WithToken(s.AccessToken)
+
+	cases := []struct {
+		name   string
+		method string
+		path   string
+		body   map[string]any
+		want   int
+	}{
+		{"css injection in color", "POST", "/api/notes", map[string]any{"title": "t", "color": "#000; background:url(//evil)"}, 422},
+		{"unknown color", "POST", "/api/notes", map[string]any{"title": "t", "color": "red"}, 422},
+		{"title too long", "POST", "/api/notes", map[string]any{"title": strings.Repeat("a", 501)}, 422},
+		{"palette color ok", "POST", "/api/notes", map[string]any{"title": "t", "color": "yellow"}, 201},
+		{"hex color ok", "POST", "/api/notes", map[string]any{"title": "t", "color": "#a1B2c3"}, 201},
+		{"tag name too long", "POST", "/api/tags", map[string]any{"name": strings.Repeat("a", 65)}, 422},
+		{"tag emoji too long", "POST", "/api/tags", map[string]any{"name": "x", "emoji": strings.Repeat("😀", 10)}, 422},
+		{"tag ok", "POST", "/api/tags", map[string]any{"name": "ok", "emoji": "😀"}, 201},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env.ExpectStatus(env.Do(c.method, c.path, c.body, tok), c.want)
+		})
+	}
+
+	id := env.CreateNote(s, "n")
+	env.ExpectStatus(env.Do("PUT", "/api/notes/"+id, map[string]any{"color": "url(x)"}, tok), 422)
 }

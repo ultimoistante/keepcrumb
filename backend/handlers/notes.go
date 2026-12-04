@@ -116,6 +116,14 @@ func (h *NotesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req.Title = strings.TrimSpace(req.Title)
+	if err := validateNoteTitle(req.Title); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err := validateNoteColor(req.Color); err != nil {
+		jsonError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
 
 	id, err := utils.RandomID(16)
 	if err != nil {
@@ -194,12 +202,20 @@ func (h *NotesHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	if req.Title != nil {
 		note.Title = strings.TrimSpace(*req.Title)
+		if err := validateNoteTitle(note.Title); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+	}
+	if req.Color != nil {
+		if err := validateNoteColor(*req.Color); err != nil {
+			jsonError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		note.Color = *req.Color
 	}
 	if req.IsPinned != nil {
 		note.IsPinned = *req.IsPinned
-	}
-	if req.Color != nil {
-		note.Color = *req.Color
 	}
 
 	wasSecret := note.IsSecret
