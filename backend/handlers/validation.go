@@ -12,9 +12,13 @@ const (
 	maxEmojiBytes   = 32
 )
 
-// noteColorRe allows the palette used by the web and mobile clients, plus
-// plain hex colours. Anything else could inject CSS into the card's style attribute.
-var noteColorRe = regexp.MustCompile(`^(|yellow|blue|green|pink|purple|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$`)
+// noteColorRe allows the named palette of the interface, plus plain hex
+// colours. Anything else could inject CSS into the card's style attribute.
+var noteColorRe = regexp.MustCompile(`^(|red|orange|yellow|green|teal|cyan|blue|purple|pink|brown|grey|#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6})$`)
+
+// noteBackgroundRe lists the patterns shipped with the interface: the value
+// ends up in an image address.
+var noteBackgroundRe = regexp.MustCompile(`^(|lines|grid|dots|waves|hills|mountains|leaves|crumbs)$`)
 
 func validateNoteTitle(title string) error {
 	if utf8.RuneCountInString(title) > maxTitleRunes {
@@ -26,6 +30,13 @@ func validateNoteTitle(title string) error {
 func validateNoteColor(color string) error {
 	if !noteColorRe.MatchString(color) {
 		return errors.New("invalid color")
+	}
+	return nil
+}
+
+func validateNoteBackground(background string) error {
+	if !noteBackgroundRe.MatchString(background) {
+		return errors.New("invalid background")
 	}
 	return nil
 }

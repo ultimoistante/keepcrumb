@@ -31,6 +31,7 @@ export interface Note {
     is_locked: boolean;
     is_pinned: boolean;
     color: string;
+    background: string; // pattern name, or ""
     tags: Tag[];
     created_at: string;
     updated_at: string;
@@ -173,6 +174,7 @@ export interface CreateNotePayload {
     is_secret: boolean;
     credential?: string;
     color?: string;
+    background?: string;
     tags?: string[]; // tag IDs
 }
 
@@ -182,6 +184,7 @@ export interface UpdateNotePayload {
     is_pinned?: boolean;
     is_secret?: boolean;
     color?: string;
+    background?: string;
     credential?: string;
     tags?: string[]; // tag IDs; omit to leave unchanged
 }
