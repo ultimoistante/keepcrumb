@@ -1,15 +1,16 @@
 <script lang="ts">
     import { sanitizeHtml } from "$lib/sanitize";
-    import { createEventDispatcher } from "svelte";
     import type { Note } from "$lib/api/client";
 
-    export let note: Note;
+    interface Props {
+        onopen: (note: Note) => void;
+        ondelete: (id: string) => void;
+        ontogglepin: (id: string) => void;
+        note: Note;
+    }
 
-    const dispatch = createEventDispatcher<{
-        open: Note;
-        delete: string;
-        togglePin: string;
-    }>();
+    let { note, onopen, ondelete, ontogglepin }: Props = $props();
+
 
     const NOTE_ACCENT: Record<string, string> = {
         yellow: "#f59e0b",
@@ -27,7 +28,7 @@
         return "";
     }
 
-    $: accentColor = resolveAccentColor(note.color);
+    let accentColor = $derived(resolveAccentColor(note.color));
 
     function fmtDate(iso: string): string {
         const d = new Date(iso);
@@ -50,15 +51,15 @@
     }
 
     function onCardClick() {
-        if (!longPressed) dispatch("open", note);
+        if (!longPressed) onopen(note);
     }
 </script>
 
-<!-- svelte-ignore a11y-click-events-have-key-events -->
-<!-- svelte-ignore a11y-no-static-element-interactions -->
-<div class="note-card" style={accentColor ? `--accent: ${accentColor}` : ""} on:touchstart={onTouchStart} on:touchend={onTouchEnd} on:click={onCardClick}>
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="note-card" style={accentColor ? `--accent: ${accentColor}` : ""} ontouchstart={onTouchStart} ontouchend={onTouchEnd} onclick={onCardClick}>
     {#if accentColor}
-        <div class="note-accent-bar" />
+        <div class="note-accent-bar"></div>
     {/if}
 
     <div class="note-body">
@@ -66,8 +67,8 @@
         <div class="note-header">
             <h3 class="note-title">{note.title || "Untitled"}</h3>
             <div class="note-actions">
-                <button class="action-btn" class:pinned={note.is_pinned} title={note.is_pinned ? "Unpin" : "Pin"} on:click|stopPropagation={() => dispatch("togglePin", note.id)} type="button" aria-label={note.is_pinned ? "Unpin note" : "Pin note"}> 📌 </button>
-                <button class="action-btn danger" title="Delete" on:click|stopPropagation={() => dispatch("delete", note.id)} type="button" aria-label="Delete note"> 🗑 </button>
+                <button class="action-btn" class:pinned={note.is_pinned} title={note.is_pinned ? "Unpin" : "Pin"} onclick={(e) => { e.stopPropagation(); ontogglepin(note.id); }} type="button" aria-label={note.is_pinned ? "Unpin note" : "Pin note"}> 📌 </button>
+                <button class="action-btn danger" title="Delete" onclick={(e) => { e.stopPropagation(); ondelete(note.id); }} type="button" aria-label="Delete note"> 🗑 </button>
             </div>
         </div>
 

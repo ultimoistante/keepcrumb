@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from "svelte";
-    import Router, { push, location } from "svelte-spa-router";
+    import Router, { push, router } from "svelte-spa-router";
     import { App as CapApp } from "@capacitor/app";
     import { StatusBar, Style } from "@capacitor/status-bar";
 
@@ -29,17 +29,19 @@
         "/admin": AdminRoute,
     };
 
-    let showServerSetup = false;
-    let appReady = false;
+    let showServerSetup = $state(false);
+    let appReady = $state(false);
 
     const TAB_ROUTES = ["/", "/settings", "/admin"];
-    $: showTabBar = $isAuthenticated && TAB_ROUTES.includes($location);
+    let showTabBar = $derived($isAuthenticated && TAB_ROUTES.includes(router.location));
 
     // Theme → StatusBar style sync
-    $: if (typeof window !== "undefined") {
-        const resolved = $themeStore;
-        StatusBar.setStyle({ style: resolved === "dark" ? Style.Dark : Style.Light }).catch(() => {});
-    }
+    $effect(() => {
+        if (typeof window !== "undefined") {
+            const resolved = $themeStore;
+            StatusBar.setStyle({ style: resolved === "dark" ? Style.Dark : Style.Light }).catch(() => {});
+        }
+    });
 
     onMount(async () => {
         // 1. Check server URL is configured
@@ -106,7 +108,7 @@
 </script>
 
 {#if showServerSetup}
-    <ServerSetup on:configured={onServerConfigured} />
+    <ServerSetup onconfigured={onServerConfigured} />
 {:else if appReady}
     <div class="app-shell">
         <div class="router-view" class:has-tabbar={showTabBar}>

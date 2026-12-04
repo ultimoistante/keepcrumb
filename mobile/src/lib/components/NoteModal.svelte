@@ -1,33 +1,38 @@
 <script lang="ts">
     import { sanitizeHtml } from "$lib/sanitize";
-    import { createEventDispatcher, onDestroy } from "svelte";
+    import { onDestroy, untrack } from "svelte";
     import { notesStore } from "$lib/stores/notes";
     import { currentUser } from "$lib/stores/auth";
     import { tagsStore } from "$lib/stores/tags";
     import RichEditor from "./RichEditor.svelte";
     import { attachments as attachmentsApi, type Attachment, type Note, type Tag } from "$lib/api/client";
 
-    export let note: Note | null = null; // null = create mode
-    export let open: boolean = false;
+    interface Props {
+        onclose: () => void;
+        onopenNote: (note: Note) => void;
+        note?: Note | null; // null = create mode
+        open?: boolean;
+    }
 
-    const dispatch = createEventDispatcher<{ close: void; openNote: Note }>();
+    let { note = null, open = false, onclose, onopenNote }: Props = $props();
+
 
     // Form state
-    let title = "";
-    let body = "";
-    let isSecret = false;
-    let color = "";
-    let credential = "";
-    let saving = false;
-    let error = "";
+    let title = $state("");
+    let body = $state("");
+    let isSecret = $state(false);
+    let color = $state("");
+    let credential = $state("");
+    let saving = $state(false);
+    let error = $state("");
 
     // Tags
-    let noteTags: Tag[] = [];
-    let tagInput = "";
-    let showTagSuggestions = false;
-    let newTagEmoji = "";
+    let noteTags: Tag[] = $state([]);
+    let tagInput = $state("");
+    let showTagSuggestions = $state(false);
+    let newTagEmoji = $state("");
 
-    $: tagSuggestions = $tagsStore.filter((t) => !noteTags.find((nt) => nt.id === t.id) && (tagInput === "" || t.name.toLowerCase().includes(tagInput.toLowerCase())));
+    let tagSuggestions = $derived($tagsStore.filter((t) => !noteTags.find((nt) => nt.id === t.id) && (tagInput === "" || t.name.toLowerCase().includes(tagInput.toLowerCase()))));
 
     function addTag(tag: Tag) {
         if (!noteTags.find((t) => t.id === tag.id)) noteTags = [...noteTags, tag];
@@ -52,26 +57,30 @@
     }
 
     // Attachments
-    let noteAttachments: Attachment[] = [];
-    let currentNoteId: string | null = null;
-    let audioBlobUrls: Record<string, string> = {};
-    let imageBlobUrls: Record<string, string> = {};
-    let previewImageId: string | null = null;
+    let noteAttachments: Attachment[] = $state([]);
+    let currentNoteId: string | null = $state(null);
+    let audioBlobUrls: Record<string, string> = $state({});
+    let imageBlobUrls: Record<string, string> = $state({});
+    let previewImageId: string | null = $state(null);
 
     async function loadAudioBlobUrl(id: string) {
         try {
-            audioBlobUrls = { ...audioBlobUrls, [id]: await attachmentsApi.fetchBlobUrl(id) };
+            const url = await attachmentsApi.fetchBlobUrl(id);
+            audioBlobUrls = { ...audioBlobUrls, [id]: url };
         } catch {}
     }
     async function loadImageBlobUrl(id: string) {
         try {
-            imageBlobUrls = { ...imageBlobUrls, [id]: await attachmentsApi.fetchBlobUrl(id) };
+            const url = await attachmentsApi.fetchBlobUrl(id);
+            imageBlobUrls = { ...imageBlobUrls, [id]: url };
         } catch {}
     }
 
-    $: noteAttachments.forEach((att) => {
-        if (att.mime_type.startsWith("audio/") && !audioBlobUrls[att.id]) loadAudioBlobUrl(att.id);
-        if (att.mime_type.startsWith("image/") && !imageBlobUrls[att.id]) loadImageBlobUrl(att.id);
+    $effect(() => {
+        noteAttachments.forEach((att) => {
+            if (att.mime_type.startsWith("audio/") && !audioBlobUrls[att.id]) loadAudioBlobUrl(att.id);
+            if (att.mime_type.startsWith("image/") && !imageBlobUrls[att.id]) loadImageBlobUrl(att.id);
+        });
     });
 
     onDestroy(() => {
@@ -79,7 +88,7 @@
         Object.values(imageBlobUrls).forEach((u) => URL.revokeObjectURL(u));
     });
 
-    let editMode = false;
+    let editMode = $state(false);
 
     const COLORS = [
         { value: "", label: "Default" },
@@ -100,45 +109,47 @@
     };
 
     // Open/close guard
-    let _prevOpen = false;
-    $: if (open !== _prevOpen) {
-        _prevOpen = open;
-        if (open) {
-            if (note) {
-                title = note.title;
-                body = note.body ?? "";
-                isSecret = note.is_secret;
-                color = note.color;
-                noteTags = [...(note.tags ?? [])];
-                editMode = false;
-                currentNoteId = note.id;
-                Object.values(audioBlobUrls).forEach((u) => URL.revokeObjectURL(u));
-                Object.values(imageBlobUrls).forEach((u) => URL.revokeObjectURL(u));
-                audioBlobUrls = {};
-                imageBlobUrls = {};
-                previewImageId = null;
-                noteAttachments = [];
-                attachmentsApi
-                    .list(note.id)
-                    .then((a) => (noteAttachments = a))
-                    .catch(() => {});
-            } else {
-                title = "";
-                body = "";
-                isSecret = false;
-                color = "";
-                noteTags = [];
-                editMode = true;
-                currentNoteId = null;
-                noteAttachments = [];
-            }
-            credential = "";
-            error = "";
+    let _prevOpen = false; // plain: it only guards the effect below
+    $effect.pre(() => {
+        if (open !== _prevOpen) {
+            _prevOpen = open;
+            if (open) untrack(() => {
+                if (note) {
+                    title = note.title;
+                    body = note.body ?? "";
+                    isSecret = note.is_secret;
+                    color = note.color;
+                    noteTags = [...(note.tags ?? [])];
+                    editMode = false;
+                    currentNoteId = note.id;
+                    Object.values(audioBlobUrls).forEach((u) => URL.revokeObjectURL(u));
+                    Object.values(imageBlobUrls).forEach((u) => URL.revokeObjectURL(u));
+                    audioBlobUrls = {};
+                    imageBlobUrls = {};
+                    previewImageId = null;
+                    noteAttachments = [];
+                    attachmentsApi
+                        .list(note.id)
+                        .then((a) => (noteAttachments = a))
+                        .catch(() => {});
+                } else {
+                    title = "";
+                    body = "";
+                    isSecret = false;
+                    color = "";
+                    noteTags = [];
+                    editMode = true;
+                    currentNoteId = null;
+                    noteAttachments = [];
+                }
+                credential = "";
+                error = "";
+            });
         }
-    }
+    });
 
-    $: hasVault = $currentUser?.has_vault ?? false;
-    $: secretStateChanged = note ? isSecret !== note.is_secret : false;
+    let hasVault = $derived($currentUser?.has_vault ?? false);
+    let secretStateChanged = $derived(note ? isSecret !== note.is_secret : false);
 
     async function save() {
         error = "";
@@ -163,7 +174,7 @@
                     payload.credential = credential;
                 }
                 await notesStore.update(note.id, payload);
-                dispatch("close");
+                onclose();
             } else if (currentNoteId) {
                 if (isSecret && !credential) {
                     error = "Please enter your vault password to create a secret note.";
@@ -181,7 +192,7 @@
                     payload.credential = credential;
                 }
                 await notesStore.update(currentNoteId, payload);
-                dispatch("close");
+                onclose();
             } else {
                 if (isSecret && !credential) {
                     error = "Please enter your vault password to create a secret note.";
@@ -197,7 +208,7 @@
                     ...(isSecret ? { credential } : {}),
                 });
                 currentNoteId = created.id;
-                dispatch("close");
+                onclose();
             }
         } catch (e: unknown) {
             error = e instanceof Error ? e.message : "Failed to save note";
@@ -245,23 +256,23 @@
             event.preventDefault();
             const targetId = href.slice(6);
             const targetNote = $notesStore.find((n) => n.id === targetId);
-            if (targetNote) dispatch("openNote", targetNote);
+            if (targetNote) onopenNote(targetNote);
         }
     }
 
     function close() {
-        dispatch("close");
+        onclose();
     }
 </script>
 
 {#if open}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="modal-overlay" on:click|self={close} role="dialog" aria-modal="true">
-        <div class="modal-sheet" on:click|stopPropagation>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="modal-overlay" onclick={(e) => e.target === e.currentTarget && close()} role="dialog" aria-modal="true">
+        <div class="modal-sheet">
             <!-- ── Header ─────────────────────────────────────────────────────────── -->
             <div class="modal-header">
-                <div class="header-drag-pill" />
+                <div class="header-drag-pill"></div>
                 <div class="header-content">
                     {#if editMode}
                         <input type="text" class="title-input" placeholder="Note title" bind:value={title} />
@@ -270,14 +281,14 @@
                     {/if}
                     <div class="header-actions">
                         {#if note && !editMode}
-                            <button class="icon-btn" title="Edit" on:click={() => (editMode = true)} type="button">
+                            <button class="icon-btn" title="Edit" onclick={() => (editMode = true)} type="button">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                                 </svg>
                             </button>
                         {/if}
-                        <button class="icon-btn" title="Close" on:click={close} type="button">
+                        <button class="icon-btn" title="Close" onclick={close} type="button">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M18 6 6 18M6 6l12 12" />
                             </svg>
@@ -290,7 +301,7 @@
             <div class="modal-body">
                 {#if editMode}
                     <div class="editor-wrap">
-                        <RichEditor content={body} editable={true} placeholder="Write something…" noteId={currentNoteId} allNotes={$notesStore} attachments={noteAttachments} on:change={(e) => (body = e.detail)} on:autoSave={handleAutoSave} on:attachmentAdded={(e) => handleAttachmentAdded(e.detail)} on:attachmentDeleted={(e) => handleAttachmentDeleted(e.detail)} />
+                        <RichEditor content={body} editable={true} placeholder="Write something…" noteId={currentNoteId} allNotes={$notesStore} attachments={noteAttachments} onchange={(html) => (body = html)} onautoSave={handleAutoSave} onattachmentAdded={handleAttachmentAdded} onattachmentDeleted={handleAttachmentDeleted} />
                     </div>
                 {:else if note?.is_secret && note?.is_locked}
                     <div class="locked-view">
@@ -301,9 +312,9 @@
                         <p class="locked-hint">This note is locked. Unlock it to view the content.</p>
                     </div>
                 {:else}
-                    <!-- svelte-ignore a11y-click-events-have-key-events -->
-                    <!-- svelte-ignore a11y-no-static-element-interactions -->
-                    <div class="view-body" on:click={handleViewClick}>
+                    <!-- svelte-ignore a11y_click_events_have_key_events -->
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div class="view-body" onclick={handleViewClick}>
                         {#if body}
                             {@html sanitizeHtml(body)}
                         {:else}
@@ -323,17 +334,17 @@
                                     <span class="att-view-name">{att.original_name}</span>
                                     {#if att.mime_type.startsWith("image/")}
                                         {#if imageBlobUrls[att.id]}
-                                            <!-- svelte-ignore a11y-click-events-have-key-events -->
-                                            <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-                                            <img src={imageBlobUrls[att.id]} alt={att.original_name} class="att-view-thumb" on:click={() => (previewImageId = att.id)} />
+                                            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                                            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                                            <img src={imageBlobUrls[att.id]} alt={att.original_name} class="att-view-thumb" onclick={() => (previewImageId = att.id)} />
                                         {:else}
                                             <span class="att-loading">Loading…</span>
                                         {/if}
                                     {/if}
                                     {#if att.mime_type.startsWith("audio/")}
                                         {#if audioBlobUrls[att.id]}
-                                            <!-- svelte-ignore a11y-media-has-caption -->
-                                            <audio controls class="att-view-audio" src={audioBlobUrls[att.id]} />
+                                            <!-- svelte-ignore a11y_media_has_caption -->
+                                            <audio controls class="att-view-audio" src={audioBlobUrls[att.id]}></audio>
                                         {:else}
                                             <span class="att-loading">Loading…</span>
                                         {/if}
@@ -350,7 +361,7 @@
                         <p class="section-label">Color</p>
                         <div class="color-row">
                             {#each COLORS as c}
-                                <button class="color-dot" class:selected={color === c.value} style={`background: ${c.value ? COLOR_DOT[c.value] : "var(--color-surface)"}; border: 2px solid ${color === c.value ? "var(--color-accent)" : "var(--color-border)"}`} title={c.label} on:click={() => (color = c.value)} type="button" />
+                                <button class="color-dot" class:selected={color === c.value} style={`background: ${c.value ? COLOR_DOT[c.value] : "var(--color-surface)"}; border: 2px solid ${color === c.value ? "var(--color-accent)" : "var(--color-border)"}`} title={c.label} onclick={() => (color = c.value)} type="button"></button>
                             {/each}
                         </div>
                     </div>
@@ -362,7 +373,7 @@
                             {#each noteTags as tag (tag.id)}
                                 <span class="tag-chip">
                                     {tag.emoji}{tag.name}
-                                    <button class="tag-rm" on:click={() => removeTag(tag.id)} type="button" aria-label="Remove tag">✕</button>
+                                    <button class="tag-rm" onclick={() => removeTag(tag.id)} type="button" aria-label="Remove tag">✕</button>
                                 </span>
                             {/each}
                             <div class="tag-input-wrap">
@@ -371,9 +382,9 @@
                                     class="tag-input"
                                     placeholder="Add tag…"
                                     bind:value={tagInput}
-                                    on:focus={() => (showTagSuggestions = true)}
-                                    on:blur={() => setTimeout(() => (showTagSuggestions = false), 150)}
-                                    on:keydown={(e) => {
+                                    onfocus={() => (showTagSuggestions = true)}
+                                    onblur={() => setTimeout(() => (showTagSuggestions = false), 150)}
+                                    onkeydown={(e) => {
                                         if (e.key === "Enter") {
                                             e.preventDefault();
                                             if (tagSuggestions.length) addTag(tagSuggestions[0]);
@@ -384,7 +395,7 @@
                                 {#if showTagSuggestions && (tagSuggestions.length > 0 || tagInput.trim())}
                                     <div class="tag-suggestions">
                                         {#each tagSuggestions as t}
-                                            <button class="tag-sug-item" on:mousedown|preventDefault={() => addTag(t)} type="button">
+                                            <button class="tag-sug-item" onmousedown={(e) => { e.preventDefault(); addTag(t); }} type="button">
                                                 {t.emoji}
                                                 {t.name}
                                             </button>
@@ -392,7 +403,7 @@
                                         {#if tagInput.trim() && !tagSuggestions.find((t) => t.name.toLowerCase() === tagInput.trim().toLowerCase())}
                                             <div class="tag-create-row">
                                                 <input type="text" class="emoji-input" placeholder="Emoji" bind:value={newTagEmoji} maxlength="4" />
-                                                <button class="tag-create-btn" on:mousedown|preventDefault={createAndAddTag} type="button">
+                                                <button class="tag-create-btn" onmousedown={(e) => { e.preventDefault(); createAndAddTag(); }} type="button">
                                                     Create "{tagInput.trim()}"
                                                 </button>
                                             </div>
@@ -409,7 +420,7 @@
                             <label class="secret-toggle">
                                 <span class="secret-label">🔒 Secret note</span>
                                 <input type="checkbox" bind:checked={isSecret} />
-                                <span class="toggle-track" class:on={isSecret} />
+                                <span class="toggle-track" class:on={isSecret}></span>
                             </label>
                             {#if isSecret || note?.is_secret}
                                 <input type="password" class="cred-input" placeholder="Vault password{secretStateChanged ? ' (required to change)' : ''}" bind:value={credential} />
@@ -429,8 +440,8 @@
             <!-- ── Footer ─────────────────────────────────────────────────────────── -->
             {#if editMode}
                 <div class="modal-footer">
-                    <button class="btn-cancel" on:click={close} type="button">Cancel</button>
-                    <button class="btn-save" on:click={save} disabled={saving} type="button">
+                    <button class="btn-cancel" onclick={close} type="button">Cancel</button>
+                    <button class="btn-save" onclick={save} disabled={saving} type="button">
                         {saving ? "Saving…" : "Save"}
                     </button>
                 </div>
@@ -440,9 +451,9 @@
 
     <!-- Image lightbox -->
     {#if previewImageId && imageBlobUrls[previewImageId]}
-        <!-- svelte-ignore a11y-click-events-have-key-events -->
-        <!-- svelte-ignore a11y-no-static-element-interactions -->
-        <div class="lightbox" on:click={() => (previewImageId = null)}>
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="lightbox" onclick={() => (previewImageId = null)}>
             <img src={imageBlobUrls[previewImageId]} alt="Preview" class="lightbox-img" />
         </div>
     {/if}

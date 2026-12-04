@@ -9,17 +9,17 @@
     import UnlockModal from "$lib/components/UnlockModal.svelte";
     import type { Note, Tag } from "$lib/api/client";
 
-    let loading = true;
-    let error = "";
+    let loading = $state(true);
+    let error = $state("");
 
     // Modal state
-    let noteModalOpen = false;
-    let editingNote: Note | null = null;
-    let unlockModalOpen = false;
-    let lockingNote: Note | null = null;
+    let noteModalOpen = $state(false);
+    let editingNote: Note | null = $state(null);
+    let unlockModalOpen = $state(false);
+    let lockingNote: Note | null = $state(null);
 
     // Search
-    let searchQuery = "";
+    let searchQuery = $state("");
 
     onMount(async () => {
         try {
@@ -46,16 +46,16 @@
         }
     }
 
-    function handleUnlocked(e: CustomEvent<Note>) {
+    function handleUnlocked(note: Note) {
         unlockModalOpen = false;
-        editingNote = e.detail;
+        editingNote = note;
         noteModalOpen = true;
     }
 
     // Delete note
-    let deleteNoteTarget: Note | null = null;
-    let deleteNoteSaving = false;
-    let deleteNoteError = "";
+    let deleteNoteTarget: Note | null = $state(null);
+    let deleteNoteSaving = $state(false);
+    let deleteNoteError = $state("");
 
     function handleDelete(noteId: string) {
         const note = $notesStore.find((n) => n.id === noteId);
@@ -84,30 +84,30 @@
         await notesStore.update(noteId, { is_pinned: !note.is_pinned });
     }
 
-    $: filtered = $notesStore.filter((n) => {
+    let filtered = $derived($notesStore.filter((n) => {
         if ($selectedTagId && !n.tags?.some((t) => t.id === $selectedTagId)) return false;
         if (!searchQuery) return true;
         const q = searchQuery.toLowerCase();
         return n.title.toLowerCase().includes(q) || (!n.is_locked && n.body?.toLowerCase().includes(q));
-    });
+    }));
 
-    $: noteCountByTag = Object.fromEntries($tagsStore.map((tag) => [tag.id, $notesStore.filter((n) => n.tags?.some((t) => t.id === tag.id)).length]));
+    let noteCountByTag = $derived(Object.fromEntries($tagsStore.map((tag) => [tag.id, $notesStore.filter((n) => n.tags?.some((t) => t.id === tag.id)).length])));
 
-    $: pinned = filtered.filter((n) => n.is_pinned);
-    $: others = filtered.filter((n) => !n.is_pinned);
+    let pinned = $derived(filtered.filter((n) => n.is_pinned));
+    let others = $derived(filtered.filter((n) => !n.is_pinned));
 
     // Tag CRUD
     const EMOJIS = ["😀", "😂", "😍", "🤔", "😎", "😢", "😡", "🥳", "🤯", "🥺", "👍", "👎", "👋", "🙌", "🤝", "💪", "🫶", "❤️", "🔥", "⭐", "✅", "❌", "⚠️", "💡", "🔔", "📌", "📎", "🔗", "🏷️", "📋", "📝", "📖", "📚", "🗒️", "✏️", "🖊️", "📧", "💬", "🗨️", "📢", "🏠", "🏢", "🚀", "✈️", "🚗", "🌍", "🗺️", "📍", "⛺", "🏖️", "🍕", "🍔", "☕", "🍺", "🎂", "🍎", "🥗", "🍜", "🎉", "🎁", "💰", "💳", "📈", "📉", "🏦", "💼", "🛒", "🎯", "🏆", "🥇", "🔧", "⚙️", "🖥️", "📱", "🖨️", "🔋", "💾", "🖱️", "⌨️", "🔐", "🌱", "🌿", "🌸", "🌻", "🍀", "🌈", "☀️", "🌙", "❄️", "🌊", "🐶", "🐱", "🐭", "🐸", "🦊", "🐼", "🐨", "🦁", "🐯", "🦋"];
 
-    let editingTagId: string | null = null;
-    let editingTagName = "";
-    let editingTagEmoji = "";
-    let tagEditError = "";
-    let tagEditSaving = false;
-    let showEditEmojiPicker = false;
+    let editingTagId: string | null = $state(null);
+    let editingTagName = $state("");
+    let editingTagEmoji = $state("");
+    let tagEditError = $state("");
+    let tagEditSaving = $state(false);
+    let showEditEmojiPicker = $state(false);
 
     // Tag management sheet
-    let showTagSheet = false;
+    let showTagSheet = $state(false);
 
     function startEditTag(tag: Tag) {
         editingTagId = tag.id;
@@ -143,11 +143,11 @@
     }
 
     // Delete tag
-    let deleteTagTarget: Tag | null = null;
-    let deleteTagSaving = false;
-    let deleteTagError = "";
+    let deleteTagTarget: Tag | null = $state(null);
+    let deleteTagSaving = $state(false);
+    let deleteTagError = $state("");
 
-    $: deleteTagAffectedNotes = deleteTagTarget ? $notesStore.filter((n) => n.tags?.some((t) => t.id === deleteTagTarget!.id)) : [];
+    let deleteTagAffectedNotes = $derived(deleteTagTarget ? $notesStore.filter((n) => n.tags?.some((t) => t.id === deleteTagTarget!.id)) : []);
 
     function askDeleteTag(tag: Tag) {
         deleteTagTarget = tag;
@@ -179,7 +179,7 @@
                 <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
             </svg>
             <input type="search" class="search-input" placeholder="Search notes…" bind:value={searchQuery} />
-            <button class="theme-btn" on:click={() => theme.toggle()} title="Toggle theme" type="button">
+            <button class="theme-btn" onclick={() => theme.toggle()} title="Toggle theme" type="button">
                 {#if $resolvedTheme === "dark"}
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
@@ -194,16 +194,16 @@
 
         <!-- Tag filter chips -->
         <div class="chips-row">
-            <button class="chip" class:chip-active={$selectedTagId === null} on:click={() => selectedTagId.set(null)} type="button">All&nbsp;<span class="chip-count">{$notesStore.length}</span></button>
+            <button class="chip" class:chip-active={$selectedTagId === null} onclick={() => selectedTagId.set(null)} type="button">All&nbsp;<span class="chip-count">{$notesStore.length}</span></button>
 
             {#each $tagsStore as tag (tag.id)}
-                <button class="chip" class:chip-active={$selectedTagId === tag.id} on:click={() => selectedTagId.set($selectedTagId === tag.id ? null : tag.id)} type="button">
+                <button class="chip" class:chip-active={$selectedTagId === tag.id} onclick={() => selectedTagId.set($selectedTagId === tag.id ? null : tag.id)} type="button">
                     {tag.emoji ? tag.emoji + " " : ""}{tag.name}&nbsp;<span class="chip-count">{noteCountByTag[tag.id] ?? 0}</span>
                 </button>
             {/each}
 
             {#if $tagsStore.length > 0}
-                <button class="chip chip-manage" on:click={() => (showTagSheet = true)} type="button" title="Manage tags">
+                <button class="chip chip-manage" onclick={() => (showTagSheet = true)} type="button" title="Manage tags">
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                     </svg>
@@ -216,7 +216,7 @@
     <main class="notes-area">
         {#if loading}
             <div class="center-pad">
-                <span class="spinner spinner-lg" />
+                <span class="spinner spinner-lg"></span>
             </div>
         {:else if error}
             <div class="alert alert-error">{error}</div>
@@ -231,7 +231,7 @@
                     </h2>
                     <div class="notes-grid">
                         {#each pinned as note (note.id)}
-                            <NoteCard {note} on:open={(e) => openEditModal(e.detail)} on:delete={(e) => handleDelete(e.detail)} on:togglePin={(e) => handleTogglePin(e.detail)} />
+                            <NoteCard {note} onopen={openEditModal} ondelete={handleDelete} ontogglepin={handleTogglePin} />
                         {/each}
                     </div>
                 </section>
@@ -244,7 +244,7 @@
                     {/if}
                     <div class="notes-grid">
                         {#each others as note (note.id)}
-                            <NoteCard {note} on:open={(e) => openEditModal(e.detail)} on:delete={(e) => handleDelete(e.detail)} on:togglePin={(e) => handleTogglePin(e.detail)} />
+                            <NoteCard {note} onopen={openEditModal} ondelete={handleDelete} ontogglepin={handleTogglePin} />
                         {/each}
                     </div>
                 </section>
@@ -270,7 +270,7 @@
     </main>
 
     <!-- FAB: New note -->
-    <button class="fab" on:click={openCreateModal} title="New note" type="button">
+    <button class="fab" onclick={openCreateModal} title="New note" type="button">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
         </svg>
@@ -281,21 +281,19 @@
 <NoteModal
     open={noteModalOpen}
     note={editingNote}
-    on:close={() => (noteModalOpen = false)}
-    on:openNote={(e) => {
-        editingNote = e.detail;
-    }}
+    onclose={() => (noteModalOpen = false)}
+    onopenNote={(note) => (editingNote = note)}
 />
 
-<UnlockModal open={unlockModalOpen} note={lockingNote} on:unlocked={handleUnlocked} on:close={() => (unlockModalOpen = false)} />
+<UnlockModal open={unlockModalOpen} note={lockingNote} onunlocked={handleUnlocked} onclose={() => (unlockModalOpen = false)} />
 
 <!-- Delete note confirmation -->
 {#if deleteNoteTarget}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="modal-backdrop" on:click|self={() => (deleteNoteTarget = null)}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="modal-backdrop" onclick={(e) => e.target === e.currentTarget && (deleteNoteTarget = null)}>
         <div class="confirm-sheet">
-            <div class="sheet-pill" />
+            <div class="sheet-pill"></div>
             <h3 class="confirm-title">Delete note?</h3>
             <div class="note-preview-row">
                 {#if deleteNoteTarget.is_secret}
@@ -320,9 +318,9 @@
                 <p class="error-text">{deleteNoteError}</p>
             {/if}
             <div class="confirm-footer">
-                <button class="btn-ghost" on:click={() => (deleteNoteTarget = null)} type="button">Cancel</button>
-                <button class="btn-danger" on:click={confirmDeleteNote} disabled={deleteNoteSaving} type="button">
-                    {#if deleteNoteSaving}<span class="spinner" />{/if}
+                <button class="btn-ghost" onclick={() => (deleteNoteTarget = null)} type="button">Cancel</button>
+                <button class="btn-danger" onclick={confirmDeleteNote} disabled={deleteNoteSaving} type="button">
+                    {#if deleteNoteSaving}<span class="spinner"></span>{/if}
                     Delete note
                 </button>
             </div>
@@ -332,22 +330,22 @@
 
 <!-- Tag management bottom sheet -->
 {#if showTagSheet}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
         class="sheet-backdrop"
-        on:click={() => {
+        onclick={() => {
             showTagSheet = false;
             cancelEditTag();
         }}
-    />
+></div>
     <div class="sheet">
-        <div class="sheet-pill" />
+        <div class="sheet-pill"></div>
         <div class="sheet-header-row">
             <h3 class="sheet-title">Manage Tags</h3>
             <button
                 class="btn-ghost-sm"
-                on:click={() => {
+                onclick={() => {
                     showTagSheet = false;
                     cancelEditTag();
                 }}
@@ -364,7 +362,7 @@
                 {#if editingTagId === tag.id}
                     <div class="tag-edit-block">
                         <div class="tag-edit-row">
-                            <button type="button" class="emoji-btn" on:click={() => (showEditEmojiPicker = showEditEmojiPicker ? false : true)}>
+                            <button type="button" class="emoji-btn" onclick={() => (showEditEmojiPicker = showEditEmojiPicker ? false : true)}>
                                 {#if editingTagEmoji}
                                     <span>{editingTagEmoji}</span>
                                 {:else}
@@ -380,7 +378,7 @@
                                 type="text"
                                 class="tag-name-input"
                                 bind:value={editingTagName}
-                                on:keydown={(e) => {
+                                onkeydown={(e) => {
                                     if (e.key === "Enter") {
                                         e.preventDefault();
                                         confirmEditTag(tag);
@@ -394,7 +392,7 @@
                                     <button
                                         type="button"
                                         class="emoji-grid-btn"
-                                        on:click={() => {
+                                        onclick={() => {
                                             editingTagEmoji = em;
                                             showEditEmojiPicker = false;
                                         }}>{em}</button
@@ -404,7 +402,7 @@
                                     <button
                                         type="button"
                                         class="emoji-clear-btn"
-                                        on:click={() => {
+                                        onclick={() => {
                                             editingTagEmoji = "";
                                             showEditEmojiPicker = false;
                                         }}>✕ Clear emoji</button
@@ -416,10 +414,10 @@
                             <p class="error-text">{tagEditError}</p>
                         {/if}
                         <div class="tag-edit-actions">
-                            <button class="btn-primary-sm" on:click={() => confirmEditTag(tag)} disabled={tagEditSaving} type="button">
-                                {#if tagEditSaving}<span class="spinner spinner-sm" />{:else}Save{/if}
+                            <button class="btn-primary-sm" onclick={() => confirmEditTag(tag)} disabled={tagEditSaving} type="button">
+                                {#if tagEditSaving}<span class="spinner spinner-sm"></span>{:else}Save{/if}
                             </button>
-                            <button class="btn-ghost-sm" on:click={cancelEditTag} type="button">Cancel</button>
+                            <button class="btn-ghost-sm" onclick={cancelEditTag} type="button">Cancel</button>
                         </div>
                     </div>
                 {:else}
@@ -428,13 +426,13 @@
                         <span class="tag-count">{noteCountByTag[tag.id] ?? 0}</span>
                     </span>
                     <div class="tag-row-actions">
-                        <button class="icon-btn" on:click={() => startEditTag(tag)} title="Rename" type="button">
+                        <button class="icon-btn" onclick={() => startEditTag(tag)} title="Rename" type="button">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
                                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
                             </svg>
                         </button>
-                        <button class="icon-btn icon-btn-danger" on:click={() => askDeleteTag(tag)} title="Delete" type="button">
+                        <button class="icon-btn icon-btn-danger" onclick={() => askDeleteTag(tag)} title="Delete" type="button">
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
                             </svg>
@@ -448,11 +446,11 @@
 
 <!-- Delete tag confirmation -->
 {#if deleteTagTarget}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="modal-backdrop" on:click|self={() => (deleteTagTarget = null)}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="modal-backdrop" onclick={(e) => e.target === e.currentTarget && (deleteTagTarget = null)}>
         <div class="confirm-sheet">
-            <div class="sheet-pill" />
+            <div class="sheet-pill"></div>
             <h3 class="confirm-title">Delete tag "{deleteTagTarget.name}"?</h3>
             {#if deleteTagAffectedNotes.length > 0}
                 <p class="confirm-body">
@@ -477,9 +475,9 @@
                 <p class="error-text">{deleteTagError}</p>
             {/if}
             <div class="confirm-footer">
-                <button class="btn-ghost" on:click={() => (deleteTagTarget = null)} type="button">Cancel</button>
-                <button class="btn-danger" on:click={confirmDeleteTag} disabled={deleteTagSaving} type="button">
-                    {#if deleteTagSaving}<span class="spinner" />{/if}
+                <button class="btn-ghost" onclick={() => (deleteTagTarget = null)} type="button">Cancel</button>
+                <button class="btn-danger" onclick={confirmDeleteTag} disabled={deleteTagSaving} type="button">
+                    {#if deleteTagSaving}<span class="spinner"></span>{/if}
                     Delete tag
                 </button>
             </div>

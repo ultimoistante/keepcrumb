@@ -4,11 +4,11 @@
     import { allowSelfRegistration } from "$lib/stores/appState";
     import { clearServerUrl } from "$lib/serverConfig";
 
-    let usernameOrEmail = "";
-    let password = "";
-    let showPassword = false;
-    let loading = false;
-    let error = "";
+    let usernameOrEmail = $state("");
+    let password = $state("");
+    let showPassword = $state(false);
+    let loading = $state(false);
+    let error = $state("");
 
     async function submit() {
         error = "";
@@ -27,7 +27,7 @@
 <div class="auth-screen">
     <button
         class="back-btn"
-        on:click={async () => {
+        onclick={async () => {
             await clearServerUrl();
             window.location.reload();
         }}
@@ -41,7 +41,7 @@
         <h1 class="auth-title">Keepcrumb</h1>
         <p class="auth-subtitle">Sign in to your account</p>
 
-        <form on:submit|preventDefault={submit} class="auth-form">
+        <form onsubmit={(e) => { e.preventDefault(); submit(); }} class="auth-form">
             <div class="field">
                 <label for="login-user" class="field-label">Username or email</label>
                 <input id="login-user" type="text" class="field-input" placeholder="username or email" bind:value={usernameOrEmail} autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
@@ -54,7 +54,7 @@
                     {:else}
                         <input id="login-pass" type="password" class="field-input password-input" placeholder="••••••••" bind:value={password} autocomplete="current-password" required />
                     {/if}
-                    <button type="button" class="show-btn" on:click={() => (showPassword = !showPassword)} tabindex="-1" aria-label={showPassword ? "Hide password" : "Show password"}>
+                    <button type="button" class="show-btn" onclick={() => (showPassword = !showPassword)} tabindex="-1" aria-label={showPassword ? "Hide password" : "Show password"}>
                         {#if showPassword}
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" /><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
                         {:else}
@@ -76,8 +76,8 @@
         {#if $allowSelfRegistration}
             <p class="auth-footer-text">
                 No account?
-                <!-- svelte-ignore a11y-invalid-attribute -->
-                <a href="javascript:void(0)" on:click={() => push("/register")} class="auth-link">Create one</a>
+                <!-- svelte-ignore a11y_invalid_attribute -->
+                <a href="javascript:void(0)" onclick={() => push("/register")} class="auth-link">Create one</a>
             </p>
         {/if}
     </div>

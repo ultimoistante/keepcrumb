@@ -2,13 +2,13 @@
     import { push } from "svelte-spa-router";
     import { auth as authApi } from "$lib/api/client";
 
-    let username = "";
-    let email = "";
-    let password = "";
-    let confirmPassword = "";
-    let loading = false;
-    let error = "";
-    let success = false;
+    let username = $state("");
+    let email = $state("");
+    let password = $state("");
+    let confirmPassword = $state("");
+    let loading = $state(false);
+    let error = $state("");
+    let success = $state(false);
 
     async function submit() {
         error = "";
@@ -38,7 +38,7 @@
         {#if success}
             <div class="success-banner">Account created! Redirecting to sign in…</div>
         {:else}
-            <form on:submit|preventDefault={submit} class="auth-form">
+            <form onsubmit={(e) => { e.preventDefault(); submit(); }} class="auth-form">
                 <div class="field">
                     <label for="reg-username" class="field-label">Username</label>
                     <input id="reg-username" type="text" class="field-input" placeholder="username" bind:value={username} autocomplete="username" autocapitalize="none" required />
@@ -68,8 +68,8 @@
 
         <p class="auth-footer-text">
             Already have an account?
-            <!-- svelte-ignore a11y-invalid-attribute -->
-            <a href="javascript:void(0)" on:click={() => push("/login")} class="auth-link">Sign in</a>
+            <!-- svelte-ignore a11y_invalid_attribute -->
+            <a href="javascript:void(0)" onclick={() => push("/login")} class="auth-link">Sign in</a>
         </p>
     </div>
 </div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onMount, onDestroy, createEventDispatcher, tick } from "svelte";
+    import { onMount, onDestroy, untrack } from "svelte";
     import { Editor } from "@tiptap/core";
     import StarterKit from "@tiptap/starter-kit";
     import TaskList from "@tiptap/extension-task-list";
@@ -14,56 +14,64 @@
 
     const HEADING_LEVELS = [1, 2, 3] as const;
 
-    export let content: string = "";
-    export let editable: boolean = true;
-    export let placeholder: string = "Start writing…";
-    export let noteId: string | null = null;
-    export let allNotes: Note[] = [];
-    export let attachments: Attachment[] = [];
+    interface Props {
+        onchange: (html: string) => void;
+        onautoSave: () => void;
+        onattachmentAdded: (attachment: Attachment) => void;
+        onattachmentDeleted: (id: string) => void;
+        content?: string;
+        editable?: boolean;
+        placeholder?: string;
+        noteId?: string | null;
+        allNotes?: Note[];
+        attachments?: Attachment[];
+    }
 
-    const dispatch = createEventDispatcher<{
-        change: string;
-        attachmentAdded: Attachment;
-        attachmentDeleted: string;
-        autoSave: void;
-    }>();
+    let {
+        content = "",
+        editable = true,
+        placeholder = "Start writing…",
+        noteId = null,
+        allNotes = [],
+        attachments = [], onchange, onautoSave, onattachmentAdded, onattachmentDeleted }: Props = $props();
+
 
     let editorEl: HTMLDivElement;
-    let editor: Editor;
+    let editor = $state.raw<Editor>();
+    // The editor mutates in place: this counter tells the toolbar to read it again.
+    let version = $state(0);
     let isInternalUpdate = false;
+    const active = (name: string, attributes?: Record<string, unknown>) => (void version, editor?.isActive(name, attributes) ?? false);
+    const can = () => (void version, editor!.can());
 
     // Emoji picker
-    let showEmojiPicker = false;
-    let emojiPickerEl: HTMLDivElement;
-    let emojiPickerMounted = false;
+    let showEmojiPicker = $state(false);
 
     // Link input
-    let showLinkInput = false;
-    let linkUrl = "";
+    let showLinkInput = $state(false);
+    let linkUrl = $state("");
 
     // Note ref picker
-    let showNoteRefPicker = false;
-    let noteRefSearch = "";
-    $: filteredNotes = allNotes.filter((n) => n.title.toLowerCase().includes(noteRefSearch.toLowerCase()));
+    let showNoteRefPicker = $state(false);
+    let noteRefSearch = $state("");
 
-    $: isInTable = editor?.isActive("table") ?? false;
 
     // File upload
-    let fileInput: HTMLInputElement;
-    let uploading = false;
+    let fileInput = $state<HTMLInputElement>();
+    let uploading = $state(false);
 
     // Voice recording
-    let isRecording = false;
-    let recordingSeconds = 0;
+    let isRecording = $state(false);
+    let recordingSeconds = $state(0);
     let mediaRecorder: MediaRecorder | null = null;
     let recordingChunks: Blob[] = [];
     let recordingTimer: ReturnType<typeof setInterval> | null = null;
     let mediaStream: MediaStream | null = null;
 
     // Blob URLs for media preview (requires auth header)
-    let audioBlobUrls: Record<string, string> = {};
-    let imageBlobUrls: Record<string, string> = {};
-    let previewImageId: string | null = null;
+    let audioBlobUrls: Record<string, string> = $state({});
+    let imageBlobUrls: Record<string, string> = $state({});
+    let previewImageId: string | null = $state(null);
 
     onMount(() => {
         editor = new Editor({
@@ -86,11 +94,11 @@
             ],
             content: content || "",
             onTransaction: () => {
-                editor = editor;
+                version += 1;
             },
             onUpdate: ({ editor }) => {
                 isInternalUpdate = true;
-                dispatch("change", editor.getHTML());
+                onchange(editor.getHTML());
                 setTimeout(() => (isInternalUpdate = false), 0);
             },
         });
@@ -104,53 +112,47 @@
         Object.values(imageBlobUrls).forEach((u) => URL.revokeObjectURL(u));
     });
 
-    $: if (editor && content !== undefined && !isInternalUpdate) {
-        const current = editor.getHTML();
-        if (current !== content) editor.commands.setContent(content, false);
-    }
 
-    $: if (editor) editor.setEditable(editable);
 
-    // ── Blob URL loading ───────────────────────────────────────────────────────
-
-    $: attachments.forEach((att) => {
-        if (att.mime_type.startsWith("audio/") && !audioBlobUrls[att.id]) loadAudioBlobUrl(att.id);
-        if (att.mime_type.startsWith("image/") && !imageBlobUrls[att.id]) loadImageBlobUrl(att.id);
-    });
 
     async function loadAudioBlobUrl(id: string) {
         try {
-            audioBlobUrls = { ...audioBlobUrls, [id]: await attachmentsApi.fetchBlobUrl(id) };
+            const url = await attachmentsApi.fetchBlobUrl(id);
+            audioBlobUrls = { ...audioBlobUrls, [id]: url };
         } catch {}
     }
 
     async function loadImageBlobUrl(id: string) {
         try {
-            imageBlobUrls = { ...imageBlobUrls, [id]: await attachmentsApi.fetchBlobUrl(id) };
+            const url = await attachmentsApi.fetchBlobUrl(id);
+            imageBlobUrls = { ...imageBlobUrls, [id]: url };
         } catch {}
     }
 
     // ── Emoji ───────────────────────────────────────────────────────────────────
 
-    async function toggleEmojiPicker() {
+    function toggleEmojiPicker() {
         showEmojiPicker = !showEmojiPicker;
-        if (showEmojiPicker && !emojiPickerMounted) {
-            await tick();
-            if (emojiPickerEl) {
-                const { Picker } = await import("emoji-mart");
-                const { default: data } = await import("@emoji-mart/data");
-                new Picker({
-                    data,
-                    theme: "auto",
-                    onEmojiSelect: (emoji: { native: string }) => {
-                        editor?.chain().focus().insertContent(emoji.native).run();
-                        showEmojiPicker = false;
-                    },
-                    parent: emojiPickerEl,
-                });
-                emojiPickerMounted = true;
-            }
-        }
+    }
+
+    /** Mounts the emoji-mart picker into the popover each time it is shown. */
+    function emojiPicker(node: HTMLElement) {
+        let gone = false;
+        (async () => {
+            const { Picker } = await import("emoji-mart");
+            const { default: data } = await import("@emoji-mart/data");
+            if (gone) return;
+            new Picker({
+                data,
+                theme: "auto",
+                onEmojiSelect: (emoji: { native: string }) => {
+                    editor?.chain().focus().insertContent(emoji.native).run();
+                    showEmojiPicker = false;
+                },
+                parent: node,
+            });
+        })();
+        return { destroy: () => (gone = true) };
     }
 
     // ── Link ────────────────────────────────────────────────────────────────────
@@ -222,7 +224,7 @@
         let targetNoteId = noteId;
 
         if (!targetNoteId) {
-            dispatch("autoSave");
+            onautoSave();
             const start = Date.now();
             while (!noteId && Date.now() - start < 5000) {
                 await new Promise((r) => setTimeout(r, 100));
@@ -238,7 +240,7 @@
 
         try {
             const att = await attachmentsApi.upload(targetNoteId, file);
-            dispatch("attachmentAdded", att);
+            onattachmentAdded(att);
         } catch (e) {
             alert("Upload failed: " + (e instanceof Error ? e.message : "unknown error"));
         } finally {
@@ -328,11 +330,35 @@
                 imageBlobUrls = restI;
             }
             if (previewImageId === id) previewImageId = null;
-            dispatch("attachmentDeleted", id);
+            onattachmentDeleted(id);
         } catch (e) {
             alert("Delete failed: " + (e instanceof Error ? e.message : "unknown error"));
         }
     }
+    let filteredNotes = $derived(allNotes.filter((n) => n.title.toLowerCase().includes(noteRefSearch.toLowerCase())));
+    let isInTable = $derived(active("table"));
+    // Only `content`, `editable` and the editor are dependencies: updating the
+    // editor runs callbacks that write state.
+    $effect(() => {
+        const next = content;
+        const current = editor;
+        untrack(() => {
+            if (current && !isInternalUpdate && current.getHTML() !== next) current.commands.setContent(next, false);
+        });
+    });
+    $effect(() => {
+        const next = editable;
+        const current = editor;
+        untrack(() => current?.setEditable(next));
+    });
+    // ── Blob URL loading ───────────────────────────────────────────────────────
+
+    $effect(() => {
+        attachments.forEach((att) => {
+            if (att.mime_type.startsWith("audio/") && !audioBlobUrls[att.id]) loadAudioBlobUrl(att.id);
+            if (att.mime_type.startsWith("image/") && !imageBlobUrls[att.id]) loadImageBlobUrl(att.id);
+        });
+    });
 </script>
 
 {#if editor}
@@ -341,36 +367,36 @@
         <div class="toolbar">
             <!-- Emoji -->
             <div class="relative">
-                <button class="tb-btn" class:tb-active={showEmojiPicker} title="Emoji" on:click={toggleEmojiPicker} type="button">☺</button>
+                <button class="tb-btn" class:tb-active={showEmojiPicker} title="Emoji" onclick={toggleEmojiPicker} type="button">☺</button>
                 {#if showEmojiPicker}
-                    <!-- svelte-ignore a11y-no-static-element-interactions -->
-                    <div class="emoji-popover" bind:this={emojiPickerEl} on:keydown={(e) => e.key === "Escape" && (showEmojiPicker = false)} />
-                    <!-- svelte-ignore a11y-no-static-element-interactions -->
-                    <div class="fixed inset-0 z-40" on:click={() => (showEmojiPicker = false)} on:keydown={() => {}} />
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div class="emoji-popover" use:emojiPicker onkeydown={(e) => e.key === "Escape" && (showEmojiPicker = false)}></div>
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div class="fixed inset-0 z-40" onclick={() => (showEmojiPicker = false)} onkeydown={() => {}}></div>
                 {/if}
             </div>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Headings -->
             {#each HEADING_LEVELS as level}
-                <button class="tb-btn tb-label" class:tb-active={editor.isActive("heading", { level })} title="Heading {level}" on:click={() => editor?.chain().focus().toggleHeading({ level }).run()} type="button">H{level}</button>
+                <button class="tb-btn tb-label" class:tb-active={active("heading", { level })} title="Heading {level}" onclick={() => editor?.chain().focus().toggleHeading({ level }).run()} type="button">H{level}</button>
             {/each}
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Bold -->
-            <button class="tb-btn tb-label" class:tb-active={editor.isActive("bold")} style="font-weight:700" title="Bold" on:click={() => editor?.chain().focus().toggleBold().run()} type="button">B</button>
+            <button class="tb-btn tb-label" class:tb-active={active("bold")} style="font-weight:700" title="Bold" onclick={() => editor?.chain().focus().toggleBold().run()} type="button">B</button>
             <!-- Italic -->
-            <button class="tb-btn tb-label" class:tb-active={editor.isActive("italic")} style="font-style:italic" title="Italic" on:click={() => editor?.chain().focus().toggleItalic().run()} type="button">I</button>
+            <button class="tb-btn tb-label" class:tb-active={active("italic")} style="font-style:italic" title="Italic" onclick={() => editor?.chain().focus().toggleItalic().run()} type="button">I</button>
             <!-- Strike -->
-            <button class="tb-btn tb-label" class:tb-active={editor.isActive("strike")} style="text-decoration:line-through" title="Strikethrough" on:click={() => editor?.chain().focus().toggleStrike().run()} type="button">S</button>
+            <button class="tb-btn tb-label" class:tb-active={active("strike")} style="text-decoration:line-through" title="Strikethrough" onclick={() => editor?.chain().focus().toggleStrike().run()} type="button">S</button>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Link -->
             <div class="relative">
-                <button class="tb-btn" class:tb-active={editor.isActive("link")} title="Link" on:click={toggleLink} type="button">
+                <button class="tb-btn" class:tb-active={active("link")} title="Link" onclick={toggleLink} type="button">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                         <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -378,18 +404,18 @@
                 </button>
                 {#if showLinkInput}
                     <div class="link-popover">
-                        <input class="link-input" placeholder="https://…" bind:value={linkUrl} on:keydown={(e) => e.key === "Enter" && applyLink()} autofocus />
-                        <button class="link-ok" on:click={applyLink} type="button">OK</button>
+                        <input class="link-input" placeholder="https://…" bind:value={linkUrl} onkeydown={(e) => e.key === "Enter" && applyLink()} autofocus />
+                        <button class="link-ok" onclick={applyLink} type="button">OK</button>
                     </div>
-                    <!-- svelte-ignore a11y-no-static-element-interactions -->
-                    <div class="fixed inset-0 z-40" on:click={() => (showLinkInput = false)} on:keydown={() => {}} />
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <div class="fixed inset-0 z-40" onclick={() => (showLinkInput = false)} onkeydown={() => {}}></div>
                 {/if}
             </div>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Lists -->
-            <button class="tb-btn" class:tb-active={editor.isActive("bulletList")} title="Bullet list" on:click={() => editor?.chain().focus().toggleBulletList().run()} type="button">
+            <button class="tb-btn" class:tb-active={active("bulletList")} title="Bullet list" onclick={() => editor?.chain().focus().toggleBulletList().run()} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="9" y1="6" x2="20" y2="6" /><line x1="9" y1="12" x2="20" y2="12" /><line x1="9" y1="18" x2="20" y2="18" />
                     <circle cx="4" cy="6" r="1.5" fill="currentColor" stroke="none" />
@@ -397,14 +423,14 @@
                     <circle cx="4" cy="18" r="1.5" fill="currentColor" stroke="none" />
                 </svg>
             </button>
-            <button class="tb-btn" class:tb-active={editor.isActive("orderedList")} title="Ordered list" on:click={() => editor?.chain().focus().toggleOrderedList().run()} type="button">
+            <button class="tb-btn" class:tb-active={active("orderedList")} title="Ordered list" onclick={() => editor?.chain().focus().toggleOrderedList().run()} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="10" y1="6" x2="21" y2="6" /><line x1="10" y1="12" x2="21" y2="12" /><line x1="10" y1="18" x2="21" y2="18" />
                     <path d="M4 6h1v4" stroke-linecap="round" /><path d="M4 10h2" stroke-linecap="round" />
                     <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" stroke-linecap="round" />
                 </svg>
             </button>
-            <button class="tb-btn" class:tb-active={editor.isActive("taskList")} title="Task list" on:click={() => editor?.chain().focus().toggleTaskList().run()} type="button">
+            <button class="tb-btn" class:tb-active={active("taskList")} title="Task list" onclick={() => editor?.chain().focus().toggleTaskList().run()} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="3" y="5" width="6" height="6" rx="1" />
                     <path d="m4.5 8 1.5 1.5 3-3" stroke-linecap="round" stroke-linejoin="round" />
@@ -414,10 +440,10 @@
                 </svg>
             </button>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Table -->
-            <button class="tb-btn" class:tb-active={editor.isActive("table")} title="Insert table" on:click={insertTable} type="button">
+            <button class="tb-btn" class:tb-active={active("table")} title="Insert table" onclick={insertTable} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="3" y="3" width="18" height="18" rx="2" />
                     <line x1="3" y1="9" x2="21" y2="9" /><line x1="3" y1="15" x2="21" y2="15" />
@@ -425,29 +451,29 @@
                 </svg>
             </button>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Code -->
-            <button class="tb-btn tb-label tb-mono" class:tb-active={editor.isActive("code")} title="Inline code" on:click={() => editor?.chain().focus().toggleCode().run()} type="button">&lt;/&gt;</button>
-            <button class="tb-btn tb-label tb-mono tb-small" class:tb-active={editor.isActive("codeBlock")} title="Code block" on:click={() => editor?.chain().focus().toggleCodeBlock().run()} type="button">```</button>
+            <button class="tb-btn tb-label tb-mono" class:tb-active={active("code")} title="Inline code" onclick={() => editor?.chain().focus().toggleCode().run()} type="button">&lt;/&gt;</button>
+            <button class="tb-btn tb-label tb-mono tb-small" class:tb-active={active("codeBlock")} title="Code block" onclick={() => editor?.chain().focus().toggleCodeBlock().run()} type="button">```</button>
 
-            <span class="tb-sep" />
+            <span class="tb-sep"></span>
 
             <!-- Blockquote -->
-            <button class="tb-btn tb-label" class:tb-active={editor.isActive("blockquote")} title="Blockquote" on:click={() => editor?.chain().focus().toggleBlockquote().run()} type="button">❝</button>
+            <button class="tb-btn tb-label" class:tb-active={active("blockquote")} title="Blockquote" onclick={() => editor?.chain().focus().toggleBlockquote().run()} type="button">❝</button>
 
             <!-- HR -->
-            <button class="tb-btn tb-label" title="Horizontal rule" on:click={() => editor?.chain().focus().setHorizontalRule().run()} type="button">—</button>
+            <button class="tb-btn tb-label" title="Horizontal rule" onclick={() => editor?.chain().focus().setHorizontalRule().run()} type="button">—</button>
 
-            <span class="tb-spacer" />
+            <span class="tb-spacer"></span>
 
             <!-- Undo / Redo -->
-            <button class="tb-btn" title="Undo" disabled={!editor.can().undo()} on:click={() => editor?.chain().focus().undo().run()} type="button">
+            <button class="tb-btn" title="Undo" disabled={!can().undo()} onclick={() => editor?.chain().focus().undo().run()} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
                 </svg>
             </button>
-            <button class="tb-btn" title="Redo" disabled={!editor.can().redo()} on:click={() => editor?.chain().focus().redo().run()} type="button">
+            <button class="tb-btn" title="Redo" disabled={!can().redo()} onclick={() => editor?.chain().focus().redo().run()} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" />
                 </svg>
@@ -459,28 +485,28 @@
     {#if isInTable}
         <div class="table-toolbar">
             <span class="table-label">Table:</span>
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().addColumnBefore().run()} type="button">+Col←</button>
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().addColumnAfter().run()} type="button">+Col→</button>
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().deleteColumn().run()} type="button">−Col</button>
-            <span class="tb-sep" />
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().addRowBefore().run()} type="button">+Row↑</button>
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().addRowAfter().run()} type="button">+Row↓</button>
-            <button class="tb-btn tb-small-label" on:click={() => editor?.chain().focus().deleteRow().run()} type="button">−Row</button>
-            <span class="tb-sep" />
-            <button class="tb-btn tb-small-label danger" on:click={() => editor?.chain().focus().deleteTable().run()} type="button">✕ Table</button>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().addColumnBefore().run()} type="button">+Col←</button>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().addColumnAfter().run()} type="button">+Col→</button>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().deleteColumn().run()} type="button">−Col</button>
+            <span class="tb-sep"></span>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().addRowBefore().run()} type="button">+Row↑</button>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().addRowAfter().run()} type="button">+Row↓</button>
+            <button class="tb-btn tb-small-label" onclick={() => editor?.chain().focus().deleteRow().run()} type="button">−Row</button>
+            <span class="tb-sep"></span>
+            <button class="tb-btn tb-small-label danger" onclick={() => editor?.chain().focus().deleteTable().run()} type="button">✕ Table</button>
         </div>
     {/if}
 {/if}
 
 <!-- ── Editor area ────────────────────────────────────────────────────────── -->
-<div bind:this={editorEl} class="editor-area" />
+<div bind:this={editorEl} class="editor-area"></div>
 
 {#if editable}
     <!-- ── Bottom bar ─────────────────────────────────────────────────────────── -->
     <div class="bottom-bar">
         <!-- Note ref picker -->
         <div class="relative">
-            <button class="bb-btn" class:tb-active={showNoteRefPicker} title="Link to another note" on:click={() => (showNoteRefPicker = !showNoteRefPicker)} type="button">
+            <button class="bb-btn" class:tb-active={showNoteRefPicker} title="Link to another note" onclick={() => (showNoteRefPicker = !showNoteRefPicker)} type="button">
                 <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
                     <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
@@ -497,19 +523,19 @@
                             <p class="ref-empty">No notes found</p>
                         {:else}
                             {#each filteredNotes as n}
-                                <button class="ref-item" on:click={() => insertNoteRef(n)} type="button">{n.title || "(Untitled)"}</button>
+                                <button class="ref-item" onclick={() => insertNoteRef(n)} type="button">{n.title || "(Untitled)"}</button>
                             {/each}
                         {/if}
                     </div>
                 </div>
-                <!-- svelte-ignore a11y-no-static-element-interactions -->
-                <div class="fixed inset-0 z-40" on:click={() => (showNoteRefPicker = false)} on:keydown={() => {}} />
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div class="fixed inset-0 z-40" onclick={() => (showNoteRefPicker = false)} onkeydown={() => {}}></div>
             {/if}
         </div>
 
         <!-- File upload -->
-        <input type="file" class="hidden" bind:this={fileInput} on:change={handleFileSelected} />
-        <button class="bb-btn" title="Attach file" on:click={() => fileInput.click()} type="button" disabled={uploading}>
+        <input type="file" class="hidden" bind:this={fileInput} onchange={handleFileSelected} />
+        <button class="bb-btn" title="Attach file" onclick={() => fileInput?.click()} type="button" disabled={uploading}>
             {#if uploading}
                 Uploading…
             {:else}
@@ -521,7 +547,7 @@
         </button>
 
         <!-- Voice recording -->
-        <button class="bb-btn" class:recording={isRecording} title={isRecording ? "Stop recording" : "Voice memo"} on:click={toggleRecording} type="button">
+        <button class="bb-btn" class:recording={isRecording} title={isRecording ? "Stop recording" : "Voice memo"} onclick={toggleRecording} type="button">
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" class:pulse={isRecording} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
                 <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
@@ -530,7 +556,7 @@
             {isRecording ? formatSeconds(recordingSeconds) : "Voice"}
         </button>
 
-        <span class="flex-1" />
+        <span class="flex-1"></span>
     </div>
 
     <!-- ── Attachments panel ──────────────────────────────────────────────────── -->
@@ -545,23 +571,23 @@
                         <span class="att-size">{formatSize(att.size)}</span>
                         {#if att.mime_type.startsWith("image/")}
                             {#if imageBlobUrls[att.id]}
-                                <!-- svelte-ignore a11y-click-events-have-key-events -->
-                                <!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
-                                <img src={imageBlobUrls[att.id]} alt={att.original_name} class="att-img" on:click={() => (previewImageId = att.id)} />
+                                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                                <img src={imageBlobUrls[att.id]} alt={att.original_name} class="att-img" onclick={() => (previewImageId = att.id)} />
                             {:else}
                                 <span class="att-loading">Loading…</span>
                             {/if}
                         {/if}
                         {#if att.mime_type.startsWith("audio/")}
                             {#if audioBlobUrls[att.id]}
-                                <!-- svelte-ignore a11y-media-has-caption -->
-                                <audio controls class="att-audio" src={audioBlobUrls[att.id]} />
+                                <!-- svelte-ignore a11y_media_has_caption -->
+                                <audio controls class="att-audio" src={audioBlobUrls[att.id]}></audio>
                             {:else}
                                 <span class="att-loading">Loading…</span>
                             {/if}
                         {/if}
                     </div>
-                    <button class="att-del" title="Delete attachment" on:click={() => deleteAttachment(att.id)} type="button">🗑</button>
+                    <button class="att-del" title="Delete attachment" onclick={() => deleteAttachment(att.id)} type="button">🗑</button>
                 </div>
             {/each}
         </div>
@@ -570,9 +596,9 @@
 
 <!-- ── Image lightbox ──────────────────────────────────────────────────────── -->
 {#if previewImageId && imageBlobUrls[previewImageId]}
-    <!-- svelte-ignore a11y-click-events-have-key-events -->
-    <!-- svelte-ignore a11y-no-static-element-interactions -->
-    <div class="lightbox" on:click={() => (previewImageId = null)}>
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="lightbox" onclick={() => (previewImageId = null)}>
         <img src={imageBlobUrls[previewImageId]} alt="Preview" class="lightbox-img" />
     </div>
 {/if}
