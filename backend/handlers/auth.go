@@ -174,38 +174,26 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 // ── Refresh ───────────────────────────────────────────────────────────────────
 
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
-	var rawToken string
-
-	// Prefer httpOnly cookie (web clients); fall back to request body (Capacitor clients)
-	cookie, cookieErr := r.Cookie("refresh_token")
-	if cookieErr == nil {
-		rawToken = cookie.Value
-	} else {
-		// Try JSON body: { "refresh_token": "..." }
-		var body struct {
-			RefreshToken string `json:"refresh_token"`
-		}
-		// decodeJSON reads up to EOF — safe to ignore error when body is empty
-		_ = decodeJSON(r, &body)
-		rawToken = body.RefreshToken
-	}
-
+	rawToken := readRefreshToken(r)
 	if rawToken == "" {
-		// No token by any means — not an error, just no active session
+		// No token by any means: not an error, just no active session.
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	tokenHash := hashToken(rawToken)
 
+	// Consume the token atomically: of several concurrent requests carrying
+	// the same token, exactly one gets the row back.
 	var row struct {
-		ID        string    `db:"id"`
-		UserID    string    `db:"user_id"`
-		ExpiresAt time.Time `db:"expires_at"`
+		UserID string `db:"user_id"`
+		Valid  bool   `db:"valid"`
 	}
 	err := h.db.Get(&row,
-		`SELECT id, user_id, expires_at FROM refresh_tokens WHERE token_hash=?`, tokenHash,
+		`DELETE FROM refresh_tokens WHERE token_hash=?
+		 RETURNING user_id, (expires_at > strftime('%Y-%m-%dT%H:%M:%SZ','now')) AS valid`,
+		hashToken(rawToken),
 	)
-	if errors.Is(err, sql.ErrNoRows) || time.Now().After(row.ExpiresAt) {
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !row.Valid) {
+		h.clearRefreshCookie(w)
 		jsonError(w, http.StatusUnauthorized, "invalid or expired refresh token")
 		return
 	}
@@ -213,9 +201,6 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, http.StatusInternalServerError, "database error")
 		return
 	}
-
-	// Rotate: delete old token
-	h.db.Exec(`DELETE FROM refresh_tokens WHERE id=?`, row.ID)
 
 	var user models.User
 	if err := h.db.Get(&user, `SELECT * FROM users WHERE id=?`, row.UserID); err != nil {
@@ -239,6 +224,19 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		resp["refresh_token"] = newRaw
 	}
 	jsonResponse(w, http.StatusOK, resp)
+}
+
+// readRefreshToken returns the refresh token from the httpOnly cookie (web)
+// or from the JSON body {"refresh_token": "..."} (Capacitor).
+func readRefreshToken(r *http.Request) string {
+	if c, err := r.Cookie(refreshCookieName); err == nil && c.Value != "" {
+		return c.Value
+	}
+	var body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	_ = decodeJSON(r, &body) // empty body is fine
+	return body.RefreshToken
 }
 
 // ── Logout ────────────────────────────────────────────────────────────────────

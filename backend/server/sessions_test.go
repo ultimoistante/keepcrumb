@@ -3,6 +3,7 @@ package server_test
 import (
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 
 	"migajas/backend/internal/testenv"
@@ -23,4 +24,58 @@ func TestLoginUnknownUserAndWrongPasswordLookIdentical(t *testing.T) {
 	if string(ub) != string(wb) {
 		t.Fatalf("bodies differ: %q vs %q", ub, wb)
 	}
+}
+
+func TestRefreshTokenIsSingleUse(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+
+	first := env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
+	env.ExpectStatus(first, http.StatusOK)
+
+	reuse := env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
+	env.ExpectStatus(reuse, http.StatusUnauthorized)
+}
+
+func TestRefreshConcurrentReuseOnlyOneWins(t *testing.T) {
+	env := testenv.New(t)
+	env.SetupAdmin()
+	s := env.Login("admin", testenv.DefaultPassword, testenv.WithHeader("X-Client-Type", "capacitor"))
+
+	const n = 8
+	results := make(chan int, n)
+	for i := 0; i < n; i++ {
+		go func() {
+			req, _ := http.NewRequest("POST", env.Server.URL+"/api/auth/refresh",
+				strings.NewReader(`{"refresh_token":"`+s.RefreshToken+`"}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Client-Type", "capacitor")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				results <- -1
+				return
+			}
+			resp.Body.Close()
+			results <- resp.StatusCode
+		}()
+	}
+	ok := 0
+	for i := 0; i < n; i++ {
+		if <-results == http.StatusOK {
+			ok++
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("%d concurrent refreshes succeeded, want exactly 1", ok)
+	}
+}
+
+func TestExpiredRefreshTokenRejected(t *testing.T) {
+	env := testenv.New(t)
+	s := env.SetupAdmin()
+	if _, err := env.DB.Exec(`UPDATE refresh_tokens SET expires_at='2000-01-01T00:00:00Z'`); err != nil {
+		t.Fatal(err)
+	}
+	resp := env.Do("POST", "/api/auth/refresh", nil, testenv.WithCookie(s.RefreshCookie))
+	env.ExpectStatus(resp, http.StatusUnauthorized)
 }
