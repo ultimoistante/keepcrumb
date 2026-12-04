@@ -241,7 +241,9 @@
         try {
             const created = await notesStore.create({
                 title: title || "Untitled",
-                body,
+                // Never store the plaintext of a note marked secret: the body
+                // is sent, encrypted, by the final save.
+                body: isSecret ? "" : body,
                 is_secret: false,
                 color,
             });

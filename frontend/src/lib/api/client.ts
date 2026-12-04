@@ -5,6 +5,9 @@ export interface User {
     username: string;
     email: string;
     has_vault: boolean;
+    vault_has_pin: boolean;
+    vault_has_password: boolean;
+    vault_needs_migration: boolean;
     is_admin: boolean;
     created_at: string;
 }
@@ -86,7 +89,7 @@ async function request<T>(
 
     if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
-        throw new ApiError(res.status, err.error ?? 'Unknown error');
+        throw new ApiError(res.status, err.error ?? 'Unknown error', err);
     }
 
     return res.json() as Promise<T>;
@@ -106,7 +109,8 @@ async function tryRefresh(): Promise<boolean> {
 export class ApiError extends Error {
     constructor(
         public readonly status: number,
-        message: string
+        message: string,
+        public readonly data: Record<string, unknown> = {}
     ) {
         super(message);
         this.name = 'ApiError';
@@ -129,8 +133,12 @@ export const auth = {
     setupVault: (type: 'pin' | 'password', credential: string) =>
         request<{ message: string }>('POST', '/auth/vault', { type, credential }),
 
-    rotateVault: (type: 'pin' | 'password', old_credential: string, new_credential: string) =>
-        request<{ message: string }>('PATCH', '/auth/vault', { type, old_credential, new_credential })
+    /** Adds or replaces the PIN or the password, authorised by any current credential. */
+    setVaultCredential: (type: 'pin' | 'password', old_credential: string, new_credential: string) =>
+        request<{ message: string }>('PATCH', '/auth/vault', { type, old_credential, new_credential }),
+
+    migrateVault: (pin: string, password: string, force: boolean) =>
+        request<{ message: string; unreadable_notes: number }>('POST', '/auth/vault/migrate', { pin, password, force }),
 };
 
 // ── Notes ─────────────────────────────────────────────────────────────────────
@@ -208,7 +216,7 @@ async function requestFormData<T>(method: string, path: string, formData: FormDa
 
     if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
-        throw new ApiError(res.status, err.error ?? 'Unknown error');
+        throw new ApiError(res.status, err.error ?? 'Unknown error', err);
     }
 
     return res.json() as Promise<T>;
