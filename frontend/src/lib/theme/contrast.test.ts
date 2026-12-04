@@ -28,11 +28,11 @@ function contrast(a: string, b: string): number {
 }
 
 const themes = {
-    'crumb light': ':root',
-    'crumb dark': '.dark',
-    'zinc light': ':root[data-palette="zinc"]',
+    'crumb light': ':root, [data-palette="crumb"]',
+    'crumb dark': '.dark, .dark[data-palette="crumb"]',
+    'zinc light': '[data-palette="zinc"]',
     'zinc dark': '.dark[data-palette="zinc"]',
-    'teal light': ':root[data-palette="teal"]',
+    'teal light': '[data-palette="teal"]',
     'teal dark': '.dark[data-palette="teal"]'
 };
 

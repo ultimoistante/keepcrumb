@@ -2,176 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer components {
-    .ui-card {
-        @apply rounded-xl border border-border bg-card shadow-sm;
-    }
-
-    .ui-field {
-        @apply flex flex-col gap-1.5;
-    }
-
-    .ui-label {
-        @apply text-sm font-medium;
-    }
-
-    .ui-input {
-        @apply h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/35;
-    }
-
-    .ui-check {
-        @apply h-4 w-4 shrink-0 cursor-pointer accent-primary disabled:cursor-default disabled:opacity-50;
-    }
-
-    .ui-spinner {
-        @apply inline-block shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent;
-    }
-
-    .ui-divider {
-        @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground;
-    }
-
-    .ui-divider::before,
-    .ui-divider::after {
-        content: "";
-        @apply flex-1 border-t border-border;
-    }
-
-    .ui-error {
-        @apply rounded-md bg-destructive px-4 py-2 text-sm text-destructive-foreground;
-    }
-
-    .ui-notice-warning {
-        @apply flex items-start gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 px-3 py-2 text-sm;
-    }
-
-    .ui-notice-success {
-        @apply flex items-center gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm;
-    }
-
-    .ui-overlay {
-        @apply fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4;
-    }
-
-    .ui-dialog {
-        @apply relative z-10 w-full rounded-2xl border border-border bg-card p-6 shadow-2xl;
-    }
-
-    .ui-table {
-        @apply w-full text-sm;
-    }
-
-    .ui-table th {
-        @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground;
-    }
-
-    .ui-table td {
-        @apply border-t border-border px-4 py-2 align-middle;
-    }
-
-    .ui-table tbody tr:hover {
-        @apply bg-muted/50;
-    }
-
-    .btn-ghost {
-        @apply hover:bg-muted;
-    }
-
-    .btn-primary {
-        @apply bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50;
-    }
-
-    .btn-neutral {
-        @apply bg-white text-slate-900 hover:bg-white/90;
-    }
-
-    .btn-active {
-        @apply bg-primary/20 text-primary;
-    }
-
-    .dashboard-shell {
-        background:
-            radial-gradient(1200px 500px at -20% -10%, rgba(95, 234, 211, 0.12), transparent 55%),
-            radial-gradient(1000px 420px at 110% -20%, rgba(45, 212, 191, 0.1), transparent 60%),
-            linear-gradient(180deg, #f2fbf9 0%, #eef7f8 45%, #e8f3f6 100%);
-    }
-
-    .dark .dashboard-shell {
-        background:
-            radial-gradient(1200px 500px at -20% -10%, rgba(14, 116, 144, 0.22), transparent 55%),
-            radial-gradient(1000px 420px at 110% -20%, rgba(56, 189, 248, 0.14), transparent 60%),
-            linear-gradient(180deg, #0a0f1f 0%, #080d19 45%, #060a14 100%);
-    }
-
-    .glass-nav {
-        background: rgba(255, 255, 255, 0.72);
-        border: 1px solid rgba(148, 163, 184, 0.4);
-        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.1);
-        backdrop-filter: blur(8px);
-    }
-
-    .dark .glass-nav {
-        background: rgba(10, 18, 34, 0.74);
-        border: 1px solid rgba(51, 65, 85, 0.45);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    }
-
-    .glass-panel {
-        background: linear-gradient(160deg, rgba(255, 255, 255, 0.97), rgba(241, 245, 249, 0.95));
-        border: 1px solid rgba(100, 120, 150, 0.22);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 16px rgba(15, 23, 42, 0.1), 0 1px 4px rgba(15, 23, 42, 0.07);
-    }
-
-    .dark .glass-panel {
-        background: linear-gradient(160deg, rgba(15, 23, 42, 0.9), rgba(10, 15, 30, 0.78));
-        border: 1px solid rgba(71, 85, 105, 0.35);
-        box-shadow: inset 0 1px 0 rgba(148, 163, 184, 0.08), 0 10px 25px rgba(0, 0, 0, 0.28);
-    }
-
-    .script-title {
-        color: #0f172a;
-        letter-spacing: 0.01em;
-    }
-
-    .dark .script-title {
-        color: #e2e8f0;
-    }
-
-    .section-kicker {
-        color: #5fead3;
-        letter-spacing: 0.14em;
-        font-size: 0.72rem;
-    }
-
-    .dashboard-search {
-        @apply flex h-10 w-full rounded-xl border px-3 py-2 text-sm items-center gap-2 border-primary/30 bg-background/70 text-foreground;
-    }
-
-    .dashboard-chip-button {
-        @apply h-9 w-9 rounded-lg border p-0 inline-flex items-center justify-center border-border bg-card text-foreground hover:bg-muted;
-    }
-
-    .dashboard-user-trigger {
-        @apply list-none h-9 px-3 rounded-lg border text-sm inline-flex items-center justify-center gap-2 cursor-pointer border-border bg-card text-foreground hover:bg-muted;
-    }
-
-    .dashboard-user-badge {
-        @apply h-7 w-7 rounded-full inline-flex items-center justify-center text-xs font-bold border border-primary/40 bg-primary/20 text-primary;
-    }
-
-    .dashboard-user-menu {
-        @apply absolute right-0 mt-2 z-50 w-44 rounded-xl border shadow-2xl p-1.5 text-sm border-border bg-card text-foreground;
-    }
-
-    .dashboard-user-menu-item {
-        @apply block px-3 py-2 rounded-lg hover:bg-muted;
-    }
-}
-
 /* Palette tokens (shadcn convention). Mode is the .dark class, palette is
    data-palette on <html>; "crumb" is the default and needs no attribute. */
 @layer base {
-    :root {
+    :root, [data-palette="crumb"] {
         --background: 60 9.1% 97.8%;
         --foreground: 24 9.8% 10%;
         --card: 0 0% 100%;
@@ -195,30 +29,7 @@
         --radius: 0.5rem;
     }
 
-    .dark {
-        --background: 20 14.3% 4.1%;
-        --foreground: 60 9.1% 97.8%;
-        --card: 24 9.8% 10%;
-        --card-foreground: 60 9.1% 97.8%;
-        --popover: 24 9.8% 10%;
-        --popover-foreground: 60 9.1% 97.8%;
-        --primary: 25.8 75.5% 63.1%;
-        --primary-foreground: 30 55.6% 7.1%;
-        --secondary: 12 6.5% 15.1%;
-        --secondary-foreground: 60 9.1% 97.8%;
-        --muted: 12 6.5% 15.1%;
-        --muted-foreground: 30 7.1% 66.7%;
-        --accent: 12 6.5% 15.1%;
-        --accent-foreground: 60 9.1% 97.8%;
-        --destructive: 0 90.6% 70.8%;
-        --destructive-foreground: 0 74.7% 15.5%;
-        --border: 34.3 7.4% 18.6%;
-        --input: 34.3 7.4% 18.6%;
-        --ring: 25.8 75.5% 63.1%;
-        --sidebar: 15 11.1% 7.1%;
-    }
-
-    :root[data-palette="zinc"] {
+    [data-palette="zinc"] {
         --background: 0 0% 100%;
         --foreground: 240 10% 3.9%;
         --card: 0 0% 100%;
@@ -239,6 +50,52 @@
         --input: 240 5.9% 90%;
         --ring: 240 5.9% 10%;
         --sidebar: 0 0% 98%;
+    }
+
+    [data-palette="teal"] {
+        --background: 210 40% 98%;
+        --foreground: 222.2 47.4% 11.2%;
+        --card: 0 0% 100%;
+        --card-foreground: 222.2 47.4% 11.2%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 222.2 47.4% 11.2%;
+        --primary: 175.3 77.4% 26.1%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 210 40% 96.1%;
+        --secondary-foreground: 222.2 47.4% 11.2%;
+        --muted: 210 40% 96.1%;
+        --muted-foreground: 217.7 18.5% 37.1%;
+        --accent: 210 40% 96.1%;
+        --accent-foreground: 222.2 47.4% 11.2%;
+        --destructive: 0 73.9% 45.1%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 214.3 31.8% 91.4%;
+        --input: 214.3 31.8% 91.4%;
+        --ring: 175.3 77.4% 26.1%;
+        --sidebar: 210 40% 96.1%;
+    }
+
+    .dark, .dark[data-palette="crumb"] {
+        --background: 20 14.3% 4.1%;
+        --foreground: 60 9.1% 97.8%;
+        --card: 24 9.8% 10%;
+        --card-foreground: 60 9.1% 97.8%;
+        --popover: 24 9.8% 10%;
+        --popover-foreground: 60 9.1% 97.8%;
+        --primary: 25.8 75.5% 63.1%;
+        --primary-foreground: 30 55.6% 7.1%;
+        --secondary: 12 6.5% 15.1%;
+        --secondary-foreground: 60 9.1% 97.8%;
+        --muted: 12 6.5% 15.1%;
+        --muted-foreground: 30 7.1% 66.7%;
+        --accent: 12 6.5% 15.1%;
+        --accent-foreground: 60 9.1% 97.8%;
+        --destructive: 0 90.6% 70.8%;
+        --destructive-foreground: 0 74.7% 15.5%;
+        --border: 34.3 7.4% 18.6%;
+        --input: 34.3 7.4% 18.6%;
+        --ring: 25.8 75.5% 63.1%;
+        --sidebar: 15 11.1% 7.1%;
     }
 
     .dark[data-palette="zinc"] {
@@ -262,29 +119,6 @@
         --input: 240 4.5% 17.3%;
         --ring: 0 0% 98%;
         --sidebar: 240 10.3% 5.7%;
-    }
-
-    :root[data-palette="teal"] {
-        --background: 210 40% 98%;
-        --foreground: 222.2 47.4% 11.2%;
-        --card: 0 0% 100%;
-        --card-foreground: 222.2 47.4% 11.2%;
-        --popover: 0 0% 100%;
-        --popover-foreground: 222.2 47.4% 11.2%;
-        --primary: 175.3 77.4% 26.1%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 210 40% 96.1%;
-        --secondary-foreground: 222.2 47.4% 11.2%;
-        --muted: 210 40% 96.1%;
-        --muted-foreground: 217.7 18.5% 37.1%;
-        --accent: 210 40% 96.1%;
-        --accent-foreground: 222.2 47.4% 11.2%;
-        --destructive: 0 73.9% 45.1%;
-        --destructive-foreground: 0 0% 100%;
-        --border: 214.3 31.8% 91.4%;
-        --input: 214.3 31.8% 91.4%;
-        --ring: 175.3 77.4% 26.1%;
-        --sidebar: 210 40% 96.1%;
     }
 
     .dark[data-palette="teal"] {
@@ -426,13 +260,28 @@ ul[data-type="taskList"] li>div {
     @apply border-border my-4;
 }
 
-/* Badge overrides */
-.badge-xs {
-    height: 1rem;
-    font-size: 0.75rem;
-    line-height: .75rem;
-    padding-left: 0.313rem;
-    padding-right: 0.313rem;
-    padding-top: 0.313rem;
-    padding-bottom: 0.313rem;
+/* Rich text follows the palette in both modes (used together with `prose`). */
+.prose.note-prose {
+    --tw-prose-body: hsl(var(--foreground));
+    --tw-prose-headings: hsl(var(--foreground));
+    --tw-prose-lead: hsl(var(--muted-foreground));
+    --tw-prose-links: hsl(var(--primary));
+    --tw-prose-bold: hsl(var(--foreground));
+    --tw-prose-counters: hsl(var(--muted-foreground));
+    --tw-prose-bullets: hsl(var(--muted-foreground));
+    --tw-prose-hr: hsl(var(--border));
+    --tw-prose-quotes: hsl(var(--foreground));
+    --tw-prose-quote-borders: hsl(var(--border));
+    --tw-prose-captions: hsl(var(--muted-foreground));
+    --tw-prose-code: hsl(var(--foreground));
+    --tw-prose-pre-code: hsl(var(--foreground));
+    --tw-prose-pre-bg: hsl(var(--muted));
+    --tw-prose-th-borders: hsl(var(--border));
+    --tw-prose-td-borders: hsl(var(--border));
 }
+
+/* Card previews stay compact whatever the note starts with. */
+.prose.note-preview > :first-child { margin-top: 0; }
+.prose.note-preview :where(h1, h2, h3) { font-size: 1em; margin: 0.4em 0; }
+.prose.note-preview :where(p, ul, ol, pre) { margin: 0.35em 0; }
+.prose.note-preview img { max-height: 6rem; margin: 0.35em 0; }
