@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"strconv"
@@ -12,7 +13,6 @@ type Config struct {
 	DatabasePath             string
 	AttachmentsDir           string
 	JWTSecret                string
-	JWTRefreshSecret         string
 	AccessTokenTTL           int // minutes
 	RefreshTokenTTL          int // days
 	FrontendURL              string
@@ -21,13 +21,14 @@ type Config struct {
 	APIRateLimitPerMin       int    // requests/minute per IP on authenticated endpoints
 }
 
-func Load() *Config {
-	return &Config{
+const minSecretLen = 32
+
+func Load() (*Config, error) {
+	cfg := &Config{
 		Port:                     getEnv("PORT", "8080"),
 		DatabasePath:             getEnv("DB_PATH", "./migajas.db"),
 		AttachmentsDir:           getEnv("ATTACHMENTS_DIR", "./attachments"),
-		JWTSecret:                getEnv("JWT_SECRET", "change-me-in-production-access-secret"),
-		JWTRefreshSecret:         getEnv("JWT_REFRESH_SECRET", "change-me-in-production-refresh-secret"),
+		JWTSecret:                os.Getenv("JWT_SECRET"),
 		AccessTokenTTL:           getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15),
 		RefreshTokenTTL:          getEnvInt("REFRESH_TOKEN_TTL_DAYS", 7),
 		FrontendURL:              getEnv("FRONTEND_URL", "http://localhost:5173"),
@@ -35,6 +36,10 @@ func Load() *Config {
 		AuthRateLimitPerMin:      getEnvInt("AUTH_RATE_LIMIT_PER_MIN", 20),
 		APIRateLimitPerMin:       getEnvInt("API_RATE_LIMIT_PER_MIN", 200),
 	}
+	if len(cfg.JWTSecret) < minSecretLen {
+		return nil, errors.New("JWT_SECRET must be set to at least 32 characters (generate one with: openssl rand -base64 48)")
+	}
+	return cfg, nil
 }
 
 // AllowedOrigins returns the full slice of CORS-allowed origins.

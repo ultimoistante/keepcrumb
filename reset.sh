@@ -6,6 +6,7 @@
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+. "$ROOT/scripts/dev-env.sh"
 
 echo -e "${YELLOW}Stopping backend...${NC}"
 pkill -f "migajas-backend" 2>/dev/null
