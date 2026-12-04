@@ -79,8 +79,8 @@
 <div class="setup-screen">
     <div class="setup-card">
         <div class="setup-icon">🍞</div>
-        <h1 class="setup-title">Welcome to Migajas</h1>
-        <p class="setup-subtitle">Enter the URL of your self-hosted Migajas server to get started.</p>
+        <h1 class="setup-title">Welcome to Keepcrumb</h1>
+        <p class="setup-subtitle">Enter the URL of your self-hosted Keepcrumb server to get started.</p>
 
         <div class="field">
             <label for="server-url" class="field-label">Server URL</label>

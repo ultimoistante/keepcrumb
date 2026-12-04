@@ -5,8 +5,8 @@ import { CapacitorConfig } from '@capacitor/cli';
 const dev = process.env.CAP_DEV === '1';
 
 const config: CapacitorConfig = {
-    appId: 'com.migajas.app',
-    appName: 'Migajas',
+    appId: 'com.keepcrumb.app',
+    appName: 'Keepcrumb',
     webDir: 'dist',
     server: {
         // https is the Capacitor 6 default; the WebView origin becomes https://localhost

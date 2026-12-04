@@ -25,14 +25,14 @@
 </script>
 
 <svelte:head>
-    <title>Sign in — migajas</title>
+    <title>Sign in — keepcrumb</title>
 </svelte:head>
 
 <div class="min-h-screen flex items-center justify-center bg-muted p-4">
     <div class="rounded-xl border border-border bg-card w-full max-w-sm shadow-xl p-6 flex flex-col gap-5">
         <!-- Logo / brand -->
         <div class="flex flex-col items-center gap-2">
-            <img src="/logo.svg" alt="migajas" class="h-12" />
+            <img src="/logo.svg" alt="keepcrumb" class="h-12" />
             <p class="text-sm text-muted-foreground">Sign in to your account</p>
         </div>
 

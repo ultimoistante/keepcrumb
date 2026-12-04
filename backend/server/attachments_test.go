@@ -8,8 +8,8 @@ import (
 	"os"
 	"testing"
 
-	"migajas/backend/config"
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/internal/testenv"
 )
 
 type attResp struct {

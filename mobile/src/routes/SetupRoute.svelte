@@ -51,7 +51,7 @@
     <div class="setup-card">
         <div class="setup-header">
             <div class="setup-logo">🍞</div>
-            <h1 class="setup-title">migajas</h1>
+            <h1 class="setup-title">keepcrumb</h1>
             <h2 class="setup-subtitle">First-time Setup</h2>
             <p class="setup-description">Create the administrator account to get started.</p>
         </div>
@@ -95,7 +95,7 @@
             {/if}
 
             <button type="submit" class="btn-primary" disabled={loading}>
-                {loading ? "Setting up…" : "Initialize migajas"}
+                {loading ? "Setting up…" : "Initialize keepcrumb"}
             </button>
         </form>
     </div>

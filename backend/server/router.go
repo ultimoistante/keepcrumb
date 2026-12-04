@@ -10,10 +10,10 @@ import (
 	"github.com/go-chi/httprate"
 	"github.com/jmoiron/sqlx"
 
-	"migajas/backend/config"
-	"migajas/backend/handlers"
-	"migajas/backend/middleware"
-	"migajas/backend/vault"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/handlers"
+	"keepcrumb/backend/middleware"
+	"keepcrumb/backend/vault"
 )
 
 // NewRouter builds the complete HTTP handler. It lives outside main so tests
@@ -104,6 +104,10 @@ func NewRouter(cfg *config.Config, db *sqlx.DB) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+
+	if cfg.WebDir != "" {
+		r.NotFound(webHandler(cfg.WebDir))
+	}
 
 	return r
 }

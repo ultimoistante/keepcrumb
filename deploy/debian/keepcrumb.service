@@ -1,0 +1,38 @@
+[Unit]
+Description=keepcrumb notes server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=keepcrumb
+Group=keepcrumb
+EnvironmentFile=/etc/keepcrumb/keepcrumb.env
+WorkingDirectory=/var/lib/keepcrumb
+ExecStart=/opt/keepcrumb/bin/keepcrumb
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=25
+UMask=0027
+
+# Sandboxing. If DB_PATH or ATTACHMENTS_DIR move elsewhere, add the new
+# directory to ReadWritePaths with "systemctl edit keepcrumb".
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/keepcrumb
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

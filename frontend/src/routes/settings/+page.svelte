@@ -88,7 +88,7 @@
 </script>
 
 <svelte:head>
-    <title>Settings — migajas</title>
+    <title>Settings — keepcrumb</title>
 </svelte:head>
 
 <div class="min-h-screen dashboard-shell">

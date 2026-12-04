@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Stops all QuickNotes services
+# Stops all keepcrumb services
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 
-echo -e "${YELLOW}Stopping migajas...${NC}"
+echo -e "${YELLOW}Stopping keepcrumb...${NC}"
 
 # Stop via saved PIDs if available
 if [ -f "$ROOT/.dev_pids" ]; then
@@ -19,7 +19,7 @@ if [ -f "$ROOT/.dev_pids" ]; then
 fi
 
 # Kill any remaining processes by name/pattern
-pkill -f "migajas-backend" 2>/dev/null && echo -e "  Stopped backend (migajas-backend)" || true
-pkill -f "vite.*migajas" 2>/dev/null && echo -e "  Stopped frontend (vite)" || true
+pkill -f "keepcrumb-backend" 2>/dev/null && echo -e "  Stopped backend (keepcrumb-backend)" || true
+pkill -f "vite.*keepcrumb" 2>/dev/null && echo -e "  Stopped frontend (vite)" || true
 
 echo -e "${GREEN}All services stopped.${NC}"

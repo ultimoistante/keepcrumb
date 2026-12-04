@@ -109,8 +109,8 @@ import (
 	"os"
 	"testing"
 
-	"migajas/backend/config"
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/internal/testenv"
 )
 
 type attResp struct {
@@ -928,7 +928,7 @@ Expected: tutti `ok`.
 
 - [ ] **Step 8: Verifica sul DB di sviluppo**
 
-Run: `./restart.sh && grep -E 'orphan|sweep' /tmp/migajas-backend.log`
+Run: `./restart.sh && grep -E 'orphan|sweep' /tmp/keepcrumb-backend.log`
 Expected: `removed N orphan attachment files` se c'erano orfani dalle versioni precedenti, altrimenti nessuna riga.
 
 - [ ] **Step 9: Commit**
@@ -955,7 +955,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 type tagResp struct {
@@ -1195,7 +1195,7 @@ In `tags.go`, `Update`, subito dopo `if req.Emoji != nil { tag.Emoji = *req.Emoj
 
 - [ ] **Step 4: Verificare i dati esistenti**
 
-Run: `sqlite3 backend/migajas.db "SELECT DISTINCT color FROM notes"`
+Run: `sqlite3 backend/keepcrumb.db "SELECT DISTINCT color FROM notes"`
 Expected: solo valori della palette (`''`, `yellow`, `blue`, `green`, `pink`, `purple`) o hex. Se compare altro, decidere se correggerlo con `UPDATE notes SET color='' WHERE color NOT IN (...)` prima del rilascio: altrimenti quelle note non si potranno aggiornare cambiando il colore.
 
 - [ ] **Step 5: Eseguire i test**
@@ -1216,4 +1216,4 @@ git commit -m "fix(validation): bound note title, whitelist colors, bound tag na
 
 - [ ] `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go test -race ./...`: tutto verde.
 - [ ] Manuale (`./restart.sh`): allegare un'immagine (anteprima OK), un audio (play e **seek** OK), un file `.html` (si scarica, non si apre); cancellare la nota e verificare che `backend/attachments/` non contenga più quei file.
-- [ ] Upload di un file da 60 MB: errore `file too large` e nessun picco di RAM sul processo (`ps -o rss= -p $(pgrep migajas-backend)` resta sotto ~100 MB).
+- [ ] Upload di un file da 60 MB: errore `file too large` e nessun picco di RAM sul processo (`ps -o rss= -p $(pgrep keepcrumb-backend)` resta sotto ~100 MB).

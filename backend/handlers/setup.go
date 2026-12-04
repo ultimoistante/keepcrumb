@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/jmoiron/sqlx"
-	"migajas/backend/config"
-	"migajas/backend/utils"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/utils"
 )
 
 type SetupHandler struct {

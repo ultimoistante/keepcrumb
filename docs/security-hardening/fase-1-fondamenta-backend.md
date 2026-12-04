@@ -110,9 +110,9 @@ import (
 	"github.com/go-chi/httprate"
 	"github.com/jmoiron/sqlx"
 
-	"migajas/backend/config"
-	"migajas/backend/handlers"
-	"migajas/backend/middleware"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/handlers"
+	"keepcrumb/backend/middleware"
 )
 
 // NewRouter builds the complete HTTP handler. It lives outside main so tests
@@ -217,9 +217,9 @@ import (
 	"log"
 	"net/http"
 
-	"migajas/backend/config"
-	"migajas/backend/database"
-	"migajas/backend/server"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/server"
 )
 
 func main() {
@@ -233,7 +233,7 @@ func main() {
 	log.Println("database ready:", cfg.DatabasePath)
 
 	addr := ":" + cfg.Port
-	log.Printf("migajas API listening on %s", addr)
+	log.Printf("keepcrumb API listening on %s", addr)
 	if err := http.ListenAndServe(addr, server.NewRouter(cfg, db)); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
@@ -243,7 +243,7 @@ func main() {
 - [ ] **Step 5: Creare `backend/internal/testenv/testenv.go`**
 
 ```go
-// Package testenv starts a full migajas API on a temporary SQLite database
+// Package testenv starts a full keepcrumb API on a temporary SQLite database
 // for integration tests.
 package testenv
 
@@ -260,10 +260,10 @@ import (
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/crypto/bcrypt"
 
-	"migajas/backend/config"
-	"migajas/backend/database"
-	"migajas/backend/server"
-	"migajas/backend/utils"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/server"
+	"keepcrumb/backend/utils"
 )
 
 type Env struct {
@@ -438,7 +438,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestHealth(t *testing.T) {
@@ -461,11 +461,11 @@ func TestSetupAndLogin(t *testing.T) {
 - [ ] **Step 7: Eseguire i test**
 
 Run: `TEST`
-Expected: `ok  migajas/backend/server` (gli altri package: `no test files`).
+Expected: `ok  keepcrumb/backend/server` (gli altri package: `no test files`).
 
 - [ ] **Step 8: Verificare che il binario compili**
 
-Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend . && echo BUILD_OK`
+Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend . && echo BUILD_OK`
 Expected: `BUILD_OK`
 
 - [ ] **Step 9: Commit**
@@ -605,13 +605,13 @@ func migrate(db *sqlx.DB) error {
 Run: `TEST`
 Expected: `ok` per `database` e `server`.
 
-- [ ] **Step 5: Verificare sul DB di sviluppo esistente** (se `backend/migajas.db` c'è)
+- [ ] **Step 5: Verificare sul DB di sviluppo esistente** (se `backend/keepcrumb.db` c'è)
 
 Lavorare su una copia, così il DB originale non viene toccato:
 
 ```bash
 cd backend
-cp migajas.db /tmp/mig-check.db
+cp keepcrumb.db /tmp/mig-check.db
 CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o /tmp/mig-check-bin .
 DB_PATH=/tmp/mig-check.db PORT=18080 /tmp/mig-check-bin & PID=$!
 sleep 2; kill $PID
@@ -686,7 +686,7 @@ const minSecretLen = 32
 func Load() (*Config, error) {
 	cfg := &Config{
 		Port:                     getEnv("PORT", "8080"),
-		DatabasePath:             getEnv("DB_PATH", "./migajas.db"),
+		DatabasePath:             getEnv("DB_PATH", "./keepcrumb.db"),
 		AttachmentsDir:           getEnv("ATTACHMENTS_DIR", "./attachments"),
 		JWTSecret:                os.Getenv("JWT_SECRET"),
 		AccessTokenTTL:           getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15),
@@ -998,8 +998,8 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/config"
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestAuthRateLimitCannotBeBypassedWithSpoofedHeaders(t *testing.T) {
@@ -1155,7 +1155,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestRefreshCookieAttributes(t *testing.T) {
@@ -1338,9 +1338,9 @@ import (
 	"syscall"
 	"time"
 
-	"migajas/backend/config"
-	"migajas/backend/database"
-	"migajas/backend/server"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/server"
 )
 
 func main() {
@@ -1371,7 +1371,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("migajas API listening on %s", srv.Addr)
+		log.Printf("keepcrumb API listening on %s", srv.Addr)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -1397,12 +1397,12 @@ func main() {
 Run: `TEST`
 Expected: tutti `ok`.
 
-Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend . && echo BUILD_OK`
+Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend . && echo BUILD_OK`
 Expected: `BUILD_OK`
 
 - [ ] **Step 6: Verificare lo shutdown**
 
-Run: `./restart.sh && sleep 2 && pkill -INT -f migajas-backend && sleep 1 && tail -3 /tmp/migajas-backend.log`
+Run: `./restart.sh && sleep 2 && pkill -INT -f keepcrumb-backend && sleep 1 && tail -3 /tmp/keepcrumb-backend.log`
 Expected: l'ultima riga del log è `shutting down...`, senza panic.
 
 - [ ] **Step 7: Commit**
@@ -1418,5 +1418,5 @@ git commit -m "feat(backend): server timeouts, graceful shutdown, stricter API s
 
 - [ ] `TEST`: tutto verde.
 - [ ] `./restart.sh`: login, creazione di una nota, ricarica della pagina (la sessione resta attiva), logout.
-- [ ] Senza `JWT_SECRET`, `./backend/migajas-backend` esce con `config: JWT_SECRET must be set...`.
+- [ ] Senza `JWT_SECRET`, `./backend/keepcrumb-backend` esce con `config: JWT_SECRET must be set...`.
 - [ ] Aggiornare il README principale, sezione deploy: nuove variabili `JWT_SECRET`, `TRUSTED_PROXIES`, `COOKIE_SECURE`, `*_RATE_LIMIT_PER_MIN`; `JWT_REFRESH_SECRET` rimossa.

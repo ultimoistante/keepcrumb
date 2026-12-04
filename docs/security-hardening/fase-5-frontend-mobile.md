@@ -480,7 +480,7 @@ export async function clearStoredRefreshToken(): Promise<void> {
 
 - [ ] **Step 4: Verificare che nessun altro legga il token da Preferences**
 
-Run: `grep -rn "migajas_refresh_token\|REFRESH_TOKEN_KEY" mobile/src`
+Run: `grep -rn "keepcrumb_refresh_token\|REFRESH_TOKEN_KEY" mobile/src`
 Expected: occorrenze solo in `mobile/src/lib/api/client.ts`. `mobile/src/lib/stores/auth.ts` usa già `getStoredRefreshToken()`.
 
 - [ ] **Step 5: Build e prova su emulatore**
@@ -589,8 +589,8 @@ import { CapacitorConfig } from '@capacitor/cli';
 const dev = process.env.CAP_DEV === '1';
 
 const config: CapacitorConfig = {
-    appId: 'com.migajas.app',
-    appName: 'Migajas',
+    appId: 'com.keepcrumb.app',
+    appName: 'Keepcrumb',
     webDir: 'dist',
     server: {
         // https is the Capacitor 6 default; the WebView origin becomes https://localhost

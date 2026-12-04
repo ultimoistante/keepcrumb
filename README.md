@@ -21,36 +21,47 @@ A privacy-focused, multi-user note-taking app with a **Go** backend, a **SvelteK
 
 ---
 
+## Contents
+
+- [Project structure](#project-structure)
+- [Running in development](#running-in-development)
+- [Installation on a server (Debian / Alpine)](#installation-on-a-server-debian--alpine)
+- [Server administration](#server-administration)
+- [Manual build and run](#manual-build-and-run)
+- [Mobile client (Android / iOS)](#mobile-client-android--ios)
+- [Environment variables (backend)](#environment-variables-backend)
+- [Backups and secrets](#backups-and-secrets)
+- [Troubleshooting](#troubleshooting)
+- [API overview](#api-overview)
+
+---
+
 ## Project structure
 
 ```
-migajas/
+keepcrumb/
 ├── backend/                 Go API (chi router, SQLite/sqlx, bcrypt, Argon2id, AES-GCM)
 │   ├── config/              Environment config
-│   ├── database/            SQLite connection & schema migrations
+│   ├── database/            SQLite connection, schema migrations, maintenance
 │   ├── models/              User, Note & Attachment structs
-│   ├── handlers/            HTTP handlers (auth, notes, attachments, admin)
-│   ├── middleware/          JWT auth middleware
+│   ├── handlers/            HTTP handlers (setup, auth, notes, attachments, tags, admin)
+│   ├── middleware/          JWT auth and trusted-proxy client IP
+│   ├── server/              Router, security headers, static web frontend
+│   ├── vault/               Secret-note key management
 │   ├── utils/               Crypto helpers (AES-GCM, Argon2id, bcrypt, JWT)
-│   └── main.go              Entry point + router
-├── frontend/                SvelteKit web app
+│   ├── internal/testenv/    Test server used by the integration tests
+│   └── main.go              Entry point
+├── frontend/                SvelteKit web app, built as a static single-page app
 │   └── src/
 │       ├── routes/          Pages: / (home), /login, /register, /settings, /admin, /setup
-│       └── lib/
-│           ├── api/         Typed API client with auto-refresh
-│           ├── stores/      Auth, notes, tags, theme Svelte stores
-│           └── components/  RichEditor, NoteCard, NoteModal, UnlockModal
-└── mobile/                  Capacitor + Svelte mobile app (Android / iOS)
-    └── src/
-        ├── App.svelte        Root shell: init flow, routing, bottom tab bar
-        ├── routes/           HomeRoute, LoginRoute, RegisterRoute, SetupRoute,
-        │                     SettingsRoute, AdminRoute
-        └── lib/
-            ├── api/          Typed API client (adds X-Client-Type: capacitor header)
-            ├── serverConfig.ts  Runtime server URL stored in @capacitor/preferences
-            ├── stores/       Auth, notes, tags, theme stores (no SvelteKit deps)
-            └── components/   RichEditor, NoteCard, NoteModal, UnlockModal,
-                              BottomTabBar, ServerSetup
+│       └── lib/             API client, stores, components
+├── mobile/                  Capacitor + Svelte mobile app (Android / iOS)
+│   └── src/
+│       ├── App.svelte       Root shell: init flow, routing, bottom tab bar
+│       ├── routes/          Screens
+│       └── lib/             API client, server URL settings, stores, components
+├── deploy/                  Server installation (Debian / systemd, Alpine / OpenRC)
+└── scripts/                 Development helpers
 ```
 
 ---
@@ -59,43 +70,326 @@ migajas/
 
 ### Prerequisites
 
-- Go ≥ 1.21, GCC (for `go-sqlite3`)
-- Node.js ≥ 18, npm
+| Tool | Version | Notes |
+|------|---------|-------|
+| Go | ≥ 1.21 | the version in `backend/go.mod` is downloaded automatically if yours is older |
+| GCC and libc headers | any recent | needed by `go-sqlite3` (CGO) |
+| Node.js and npm | ≥ 18 | |
+| openssl, curl | any | used by the development scripts |
 
-### Quick start
+### First run
 
 ```bash
-chmod +x run.sh
+git clone <repository> keepcrumb
+cd keepcrumb
+(cd frontend && npm install)
 ./run.sh
 ```
 
-Builds the backend binary (`migajas-backend`) and starts it on `:8080`, then starts the SvelteKit dev server on `:5173`.  
-Open **http://localhost:5173** in your browser.
+`run.sh` builds the backend and starts it on `:8080`, then starts the SvelteKit dev server on `:5173`.
 
-### Other scripts
+1. Open **http://localhost:5173**. On an empty database you are taken to the first-time setup page.
+2. Paste the **setup token** printed by `run.sh` (also in `/tmp/keepcrumb-backend.log`).
+3. Create the administrator account.
+4. To use secret notes, set a vault PIN or password in **Settings**.
+
+On the first run, `JWT_SECRET` and `VAULT_PEPPER` are generated into `backend/.dev-secrets` (git-ignored). Keep that file as long as you keep the development database: without the same `VAULT_PEPPER` its secret notes cannot be read. Never use it in production.
+
+### Scripts
 
 | Script | Description |
 |--------|-------------|
+| `./run.sh` | Build and start both development servers |
 | `./stop.sh` | Stop both servers |
-| `./restart.sh` | Stop and restart both servers |
-| `./reset.sh` | Delete the database, rebuild and restart the backend (fresh state) |
+| `./restart.sh` | Stop, then start again |
+| `./reset.sh` | **Delete the development database**, rebuild and restart the backend |
+
+Logs: `/tmp/keepcrumb-backend.log` and `/tmp/keepcrumb-frontend.log`.
 
 ### Separate terminals
 
 ```bash
 # Terminal 1 – backend
 . scripts/dev-env.sh
-cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend . && ./migajas-backend
+cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend . && ./keepcrumb-backend
 
-# Terminal 2 – frontend
+# Terminal 2 – frontend (proxies /api to localhost:8080)
 cd frontend && npm run dev
 ```
+
+### Tests
+
+```bash
+cd backend  && CGO_CFLAGS="-Wno-discarded-qualifiers" go test ./...
+cd frontend && npm test
+cd mobile   && npm test
+```
+
+---
+
+## Installation on a server (Debian / Alpine)
+
+In production **one service** serves both the API and the web frontend. HTTPS is terminated by a reverse proxy. Debian uses systemd; Alpine uses OpenRC.
+
+```
+browser / mobile app ──HTTPS──▶ reverse proxy ──HTTP──▶ keepcrumb (127.0.0.1:8080)
+```
+
+### 1. Requirements
+
+- A Debian or Alpine system and root access.
+- Network access during installation: distribution packages, Go modules, npm packages and, if the distribution's Go is older than 1.21, a Go toolchain from `dl.google.com`. If it is between 1.21 and the version in `go.mod`, Go downloads the required toolchain itself.
+- Node.js ≥ 18 from the distribution (installed by the script).
+- Enough memory and disk to compile Go and the web frontend. If the build is killed on a small machine, add swap.
+- A domain name and a reverse proxy with a TLS certificate.
+
+### 2. Get the code
+
+Debian (as root):
+
+```bash
+apt-get update && apt-get install -y git
+git clone <repository> /usr/local/src/keepcrumb
+cd /usr/local/src/keepcrumb
+```
+
+Alpine (as root):
+
+```sh
+apk add --no-cache git
+git clone <repository> /usr/local/src/keepcrumb
+cd /usr/local/src/keepcrumb
+```
+
+### 3. Run the installer
+
+```sh
+./deploy/install.sh --url https://notes.example.com
+```
+
+(prefix with `sudo` if you are not root). `--url` is the public address typed in the browser. It is used only on the first installation; later, edit `FRONTEND_URL` in the configuration file.
+
+The installer:
+
+1. installs the build dependencies;
+2. compiles backend and frontend in a temporary directory under `/var/tmp`;
+3. creates the unprivileged system user `keepcrumb`;
+4. writes `/etc/keepcrumb/keepcrumb.env`, generating `JWT_SECRET` and `VAULT_PEPPER`;
+5. installs the program, the `keepcrumbctl` command and the service (on Alpine also a logrotate rule, and enables `crond`);
+6. enables the service at boot, starts it, waits for it to answer and prints the setup token.
+
+| Path | Content |
+|------|---------|
+| `/opt/keepcrumb/bin/keepcrumb` | server program |
+| `/opt/keepcrumb/web/` | web frontend |
+| `/etc/keepcrumb/keepcrumb.env` | configuration and secrets (`root:keepcrumb`, mode 640) |
+| `/var/lib/keepcrumb/` | database and attachments |
+| `/var/backups/keepcrumb/` | database and configuration copies taken before each upgrade |
+| `/var/log/keepcrumb/keepcrumb.log` | log on Alpine (Debian logs to the journal) |
+| `/etc/systemd/system/keepcrumb.service` | Debian service |
+| `/etc/init.d/keepcrumb` | Alpine service |
+| `/usr/local/sbin/keepcrumbctl` | management command |
+
+### 4. Save the secrets
+
+```sh
+grep -E '^(JWT_SECRET|VAULT_PEPPER)=' /etc/keepcrumb/keepcrumb.env
+```
+
+> ⚠️ Store `VAULT_PEPPER` in a password manager, outside the server. **If it is lost or changed, every secret note becomes permanently unreadable.** Changing `JWT_SECRET` only invalidates the current access tokens, which clients renew.
+
+### 5. Check that the service answers
+
+```sh
+keepcrumbctl status
+curl http://127.0.0.1:8080/api/health      # {"status":"ok"}
+```
+
+### 6. Configure the reverse proxy
+
+The service listens only on `127.0.0.1:8080`. The proxy must accept request bodies slightly larger than `MAX_UPLOAD_MB`.
+
+**nginx**
+
+```nginx
+server {
+    listen 80;
+    server_name notes.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name notes.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/notes.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/notes.example.com/privkey.pem;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        client_max_body_size 51m;
+        proxy_read_timeout   300s;
+        proxy_send_timeout   300s;
+    }
+}
+```
+
+The certificate paths are those used by certbot; adapt them to your setup.
+
+**Caddy** (obtains the certificate itself):
+
+```
+notes.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+**Proxy on another machine:** in `/etc/keepcrumb/keepcrumb.env` set `LISTEN_ADDR` to the server's LAN address and `TRUSTED_PROXIES` to the proxy's address, run `keepcrumbctl restart`, and use a firewall so that only the proxy can reach port 8080. `keepcrumbctl` and the installer use the same `LISTEN_ADDR` for their health check.
+
+### 7. First-time setup
+
+1. Open `https://notes.example.com`.
+2. Get the token on the server: `keepcrumbctl token`.
+3. Paste it, create the administrator account and choose whether others may register themselves.
+4. In **Settings**, set a vault PIN or password to use secret notes.
+5. Add further users from the **Users** page.
+
+The generated token changes at every restart until setup is completed. To fix it in advance, add `SETUP_TOKEN=...` to the configuration file.
+
+### Trying it without a reverse proxy
+
+From your computer, open an SSH tunnel and browse to `http://localhost:8080` (Chrome and Firefox accept secure cookies on `localhost`):
+
+```bash
+ssh -L 8080:127.0.0.1:8080 user@server
+```
+
+### Plain HTTP on a LAN (not recommended)
+
+Passwords and vault credentials would travel unencrypted. If you accept that, set in the configuration file:
+
+```
+LISTEN_ADDR=0.0.0.0
+COOKIE_SECURE=false
+FRONTEND_URL=http://192.168.1.10:8080
+```
+
+then `keepcrumbctl restart`. Release builds of the mobile app refuse plain HTTP servers, and browsers disable voice recording on insecure pages.
+
+---
+
+## Server administration
+
+### Service commands
+
+| Command | Action |
+|---------|--------|
+| `keepcrumbctl start` / `stop` / `restart` | control the service |
+| `keepcrumbctl status` | show its state |
+| `keepcrumbctl enable` / `disable` | start at boot, or not |
+| `keepcrumbctl logs` | last 100 log lines |
+| `keepcrumbctl logs -f` | follow the log |
+| `keepcrumbctl token` | show the first-run setup token |
+
+The native tools work too: `systemctl ... keepcrumb` and `journalctl -u keepcrumb` on Debian, `rc-service keepcrumb ...` on Alpine.
+
+### Changing the configuration
+
+Edit `/etc/keepcrumb/keepcrumb.env` (plain `KEY=value` lines, no spaces around `=`), then `keepcrumbctl restart`.
+
+To keep the data elsewhere, change `DB_PATH` and `ATTACHMENTS_DIR` and make the directory writable by `keepcrumb`. On Debian the service is sandboxed, so also allow the directory with `systemctl edit keepcrumb`:
+
+```ini
+[Service]
+ReadWritePaths=/srv/keepcrumb
+```
+
+On Alpine the service always starts in `/var/lib/keepcrumb`; absolute paths elsewhere only need the right ownership.
+
+### Upgrading
+
+```sh
+cd /usr/local/src/keepcrumb
+git pull
+./deploy/install.sh
+```
+
+The installer builds first, then stops the service, copies the database and configuration to `/var/backups/keepcrumb/<date>/`, installs and restarts. Configuration, secrets and data are kept. **Attachments are not copied**: back them up yourself.
+
+Database migrations are one-way. To go back to an older version, restore the database copy made before the upgrade (see [Restore](#restore)) and install the old version.
+
+### Moving existing data to the server
+
+Install first, then:
+
+```sh
+keepcrumbctl stop
+cp keepcrumb.db /var/lib/keepcrumb/keepcrumb.db          # copy the -wal and -shm files too, if present
+rm -rf /var/lib/keepcrumb/attachments
+cp -R attachments /var/lib/keepcrumb/attachments
+chown -R keepcrumb:keepcrumb /var/lib/keepcrumb
+```
+
+Before starting, set in the configuration file the **same `VAULT_PEPPER`** used with that database (for a development database: the one in `backend/.dev-secrets`). Databases from versions without a pepper accept the new one; their users upgrade the vault once in Settings.
+
+```sh
+keepcrumbctl start
+```
+
+Database and attachments must come from the same moment: at startup the server deletes attachment files that the database does not know.
+
+### Uninstalling
+
+Debian:
+
+```sh
+systemctl disable --now keepcrumb
+rm /etc/systemd/system/keepcrumb.service
+systemctl daemon-reload
+rm -rf /opt/keepcrumb /usr/local/sbin/keepcrumbctl
+userdel keepcrumb
+```
+
+Alpine:
+
+```sh
+rc-service keepcrumb stop
+rc-update del keepcrumb default
+rm /etc/init.d/keepcrumb /etc/logrotate.d/keepcrumb
+rm -rf /opt/keepcrumb /usr/local/sbin/keepcrumbctl
+deluser keepcrumb
+```
+
+These commands keep your data. To erase it as well, **irreversibly**, delete `/var/lib/keepcrumb`, `/etc/keepcrumb`, `/var/backups/keepcrumb` and `/var/log/keepcrumb`.
+
+---
+
+## Manual build and run
+
+For other distributions, or to see what the installer does:
+
+```bash
+(cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -trimpath -o keepcrumb .)
+(cd frontend && npm ci && npm run build)       # static site in frontend/build
+
+JWT_SECRET="..." VAULT_PEPPER="..." \
+WEB_DIR="$PWD/frontend/build" \
+DB_PATH="$PWD/data/keepcrumb.db" ATTACHMENTS_DIR="$PWD/data/attachments" \
+FRONTEND_URL="https://notes.example.com" LISTEN_ADDR=127.0.0.1 \
+TRUSTED_PROXIES=127.0.0.1/32 \
+./backend/keepcrumb
+```
+
+Generate each secret once with `openssl rand -base64 48` and keep it: do not generate new ones at every start.
 
 ---
 
 ## Mobile client (Android / iOS)
 
-The mobile app is a self-contained Capacitor + Svelte SPA located in `mobile/`. It talks directly to a self-hosted Migajas backend whose URL is configured at first launch.
+The mobile app is a self-contained Capacitor + Svelte SPA located in `mobile/`. It talks directly to a self-hosted Keepcrumb backend whose URL is configured at first launch.
 
 ### Mobile prerequisites
 
@@ -131,11 +425,9 @@ npm run build
 
 This produces a production bundle in `mobile/dist/`.
 
-### 3. Initialise Capacitor (first time only)
+### 3. Capacitor configuration
 
-```bash
-npx cap init "Migajas" "com.migajas.app" --web-dir dist
-```
+`mobile/capacitor.config.ts` is already in the repository: `npx cap init` is not needed.
 
 ### 4. Add platforms (first time only)
 
@@ -166,9 +458,16 @@ This copies `dist/` into the native projects and installs any Capacitor plugin d
 # Open in Android Studio (then press ▶ to run on device or emulator)
 npm run cap:android
 
-# Or run directly on a connected device / running emulator
-npm run cap:run:android
+# Or build and run on a connected device / running emulator
+npm run build && npx cap sync android && npx cap run android
+
+# Debug build allowed to use a plain-HTTP backend on the LAN
+npm run cap:run:android:dev
 ```
+
+`npm run cap:run:android` targets one specific device ID and SDK path: adapt it in `package.json` before using it.
+
+Never publish a build made with `cap:run:android:dev`.
 
 #### iOS (macOS only)
 
@@ -185,23 +484,27 @@ npm run cap:run:ios
 For iterative development without rebuilding and resyncing on every change:
 
 ```bash
-# Terminal 1 – start Vite dev server
-cd mobile && npm run dev
-# Note the dev server URL (e.g. http://192.168.x.x:5173)
+# Terminal 1 – Vite dev server, reachable from the device
+cd mobile && npm run dev -- --host --port 5174
+# Note the network URL (e.g. http://192.168.x.x:5174)
 
-# Terminal 2 – build once so native projects are up to date
-cd mobile && npm run build && npm run cap:sync
+# Terminal 2 – sync the native project in development mode
+cd mobile && npm run build && CAP_DEV=1 npx cap sync
 ```
 
-Then open the native project in Android Studio or Xcode, edit `capacitor.config.ts` temporarily to point the `server.url` at the Vite dev server, and run on device:
+Add temporarily to the `server` block of `capacitor.config.ts`, keeping the other keys, then run from Android Studio or Xcode:
 
 ```ts
-// capacitor.config.ts — DEV ONLY, revert before final build
-server: {
-    url: 'http://192.168.x.x:5173',
-    cleartext: true
-}
+url: 'http://192.168.x.x:5174',   // DEV ONLY, remove before a release build
 ```
+
+The backend must allow that origin, for example:
+
+```bash
+ADDITIONAL_ALLOWED_ORIGINS="http://192.168.x.x:5174" ./run.sh
+```
+
+`run.sh` sets `ADDITIONAL_ALLOWED_ORIGINS` itself, so edit that line in the script (or start the backend manually).
 
 ### Production build
 
@@ -217,7 +520,9 @@ cd android && ./gradlew bundleRelease            # AAB for Google Play
 
 ### First launch — server setup
 
-On first launch the app shows a **Server Setup** screen where the user enters the URL of their Migajas backend (e.g. `https://notes.example.com`). The URL is stored securely in `@capacitor/preferences` and re-used on subsequent launches. It can be changed later from **Settings → Server**.
+On first launch the app shows a **Server Setup** screen: enter the address of your server (e.g. `https://notes.example.com`; `https://` is added if omitted). Release builds accept only HTTPS, apart from `localhost`. The address is saved with `@capacitor/preferences` and can be changed later in **Settings**; changing it signs you out.
+
+Installations that previously used an `http://` address must switch to HTTPS.
 
 ### Mobile-specific auth flow
 
@@ -230,7 +535,9 @@ When the `X-Client-Type: capacitor` header is present, the backend returns the r
 | Variable                   | Default                        | Description                               |
 |----------------------------|--------------------------------|-------------------------------------------|
 | `PORT`                     | `8080`                         | HTTP listen port                          |
-| `DB_PATH`                  | `./migajas.db`                 | SQLite file path                          |
+| `LISTEN_ADDR`              | *(all interfaces)*             | Interface to bind, e.g. `127.0.0.1` behind a local proxy |
+| `WEB_DIR`                  | *(empty)*                      | Directory with the built web frontend (`frontend/build`). Empty: API only |
+| `DB_PATH`                  | `./keepcrumb.db`                 | SQLite file path                          |
 | `ATTACHMENTS_DIR`          | `./attachments`                | Directory where uploaded files are stored |
 | `JWT_SECRET`               | **required**                   | Access token signing secret, ≥ 32 characters (`openssl rand -base64 48`) |
 | `ACCESS_TOKEN_TTL_MINUTES` | `15`                           | Access token lifetime                     |
@@ -251,13 +558,74 @@ Behind a reverse proxy set `TRUSTED_PROXIES`, otherwise all users share the prox
 
 ---
 
-## Backups & secrets
+## Backups and secrets
 
-Back up together: the SQLite database (`DB_PATH`), the attachments directory (`ATTACHMENTS_DIR`) and the value of `VAULT_PEPPER`.
+Back up together:
+
+1. the database (`DB_PATH`),
+2. the attachments directory (`ATTACHMENTS_DIR`),
+3. the configuration file, or at least `VAULT_PEPPER`.
 
 > ⚠️ **If `VAULT_PEPPER` is lost or changed, every secret note becomes permanently unreadable.** Store it in your password manager or secret store, never in the database directory.
 
-Upgrading from a version before the vault v2: each user with secret notes is asked once, in Settings, to enter their current PIN and/or password to upgrade the vault.
+### Backup (server installation)
+
+A short stop gives a consistent copy:
+
+```sh
+keepcrumbctl stop
+tar -czf /root/keepcrumb-$(date +%Y%m%d).tar.gz -C / var/lib/keepcrumb etc/keepcrumb
+keepcrumbctl start
+```
+
+The archive contains the secrets: encrypt it or store it somewhere safe.
+
+### Restore
+
+Full archive, on a system where keepcrumb is installed:
+
+```sh
+keepcrumbctl stop
+mv /var/lib/keepcrumb /var/lib/keepcrumb.before-restore
+tar -xzf /root/keepcrumb-YYYYMMDD.tar.gz -C /
+chown -R keepcrumb:keepcrumb /var/lib/keepcrumb
+chown root:keepcrumb /etc/keepcrumb /etc/keepcrumb/keepcrumb.env
+keepcrumbctl start
+```
+
+Database only, from the copy made by an upgrade (attachments added after that copy are deleted at the next start):
+
+```sh
+keepcrumbctl stop
+rm -f /var/lib/keepcrumb/keepcrumb.db*
+cp /var/backups/keepcrumb/<date>/keepcrumb.db* /var/lib/keepcrumb/
+chown keepcrumb:keepcrumb /var/lib/keepcrumb/keepcrumb.db*
+keepcrumbctl start
+```
+
+### Upgrading from versions before the vault v2
+
+Each user with secret notes is asked once, in **Settings**, to enter their current PIN and/or password to upgrade the vault.
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---------|---------------|
+| Service does not start, log says `JWT_SECRET must be set` or `VAULT_PEPPER must be set` | missing or shorter than 32 characters in the configuration file |
+| Log says `WEB_DIR: ... index.html: no such file` | frontend not built or wrong `WEB_DIR`; run the installer again |
+| Log says `address already in use` | another program uses the port; change `PORT` and the proxy configuration |
+| Login works, then you are signed out at the next reload | page opened over plain HTTP while `COOKIE_SECURE=true`; use HTTPS (or see the LAN section) |
+| `invalid setup token` | the token changed at the last restart; run `keepcrumbctl token` again |
+| Upload fails with a large file | raise `MAX_UPLOAD_MB` and the proxy's body size limit |
+| Everybody gets `429 Too Many Requests` | `TRUSTED_PROXIES` does not include the proxy, so all users share one address |
+| Secret notes cannot be unlocked after moving the server | `VAULT_PEPPER` differs from the original one |
+| `423` when unlocking | too many wrong PIN or password attempts; wait for the time shown |
+| Mobile app: "The server address must start with https://" | release builds require HTTPS |
+| Mobile app cannot reach the server | check the address, the certificate, and that the proxy is reachable from the phone |
+
+Start with `keepcrumbctl logs`.
 
 ---
 

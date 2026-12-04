@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"migajas/backend/internal/testenv"
-	"migajas/backend/utils"
+	"keepcrumb/backend/internal/testenv"
+	"keepcrumb/backend/utils"
 )
 
 type meResp struct {

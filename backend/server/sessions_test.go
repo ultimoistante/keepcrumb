@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestLoginUnknownUserAndWrongPasswordLookIdentical(t *testing.T) {

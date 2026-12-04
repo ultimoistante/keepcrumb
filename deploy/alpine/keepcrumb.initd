@@ -1,0 +1,37 @@
+#!/sbin/openrc-run
+
+name="keepcrumb"
+description="keepcrumb notes server"
+
+env_file="/etc/keepcrumb/keepcrumb.env"
+log_file="/var/log/keepcrumb/keepcrumb.log"
+
+supervisor="supervise-daemon"
+command="/opt/keepcrumb/bin/keepcrumb"
+command_user="keepcrumb:keepcrumb"
+directory="/var/lib/keepcrumb"
+output_log="$log_file"
+error_log="$log_file"
+umask="027"
+retry="TERM/25/KILL/5"
+respawn_delay=5
+respawn_max=5
+respawn_period=60
+
+depend() {
+	use net
+	after firewall
+}
+
+start_pre() {
+	if [ ! -r "$env_file" ]; then
+		eerror "$env_file is missing"
+		return 1
+	fi
+	checkpath --directory --owner "$command_user" --mode 0750 /var/lib/keepcrumb /var/log/keepcrumb || return 1
+	checkpath --file --owner "$command_user" --mode 0640 "$log_file" || return 1
+	# Export the configuration to the supervised process.
+	set -a
+	. "$env_file"
+	set +a
+}

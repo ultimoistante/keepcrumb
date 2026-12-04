@@ -3,7 +3,7 @@ package vault
 import (
 	"context"
 
-	"migajas/backend/utils"
+	"keepcrumb/backend/utils"
 )
 
 // Migrate converts a legacy (v1) vault, whose notes were encrypted with keys

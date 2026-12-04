@@ -63,7 +63,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestLoginUnknownUserAndWrongPasswordLookIdentical(t *testing.T) {
@@ -97,7 +97,7 @@ In `backend/handlers/auth.go` aggiungere `"sync"` agli import e, sopra `Login`:
 // dummyHash equalises login timing for unknown users, so response time does
 // not reveal whether an account exists. Computed lazily (tests lower the cost first).
 var dummyHash = sync.OnceValue(func() string {
-	h, _ := utils.HashPassword("migajas-timing-equalizer")
+	h, _ := utils.HashPassword("keepcrumb-timing-equalizer")
 	return h
 })
 ```
@@ -622,7 +622,7 @@ In `backend/main.go`, subito dopo `defer stop()`, aggiungere:
 Run: `TEST`
 Expected: tutti `ok`.
 
-Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend . && echo BUILD_OK`
+Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend . && echo BUILD_OK`
 Expected: `BUILD_OK`.
 
 - [ ] **Step 6: Commit**
@@ -768,14 +768,14 @@ In `mobile/src/routes/SetupRoute.svelte`:
 In `reset.sh`, dopo la riga `echo -e "${GREEN}Backend ready. Setup status: ${STATUS}${NC}"`, aggiungere:
 
 ```bash
-echo -e "${YELLOW}Setup token:${NC} $(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/migajas-backend.log | tail -1 | cut -d' ' -f4)"
+echo -e "${YELLOW}Setup token:${NC} $(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/keepcrumb-backend.log | tail -1 | cut -d' ' -f4)"
 ```
 
 In `run.sh`, prima di `echo -e "${GREEN}Both servers running.${NC}"`, aggiungere:
 
 ```bash
 sleep 2
-TOKEN_LINE=$(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/migajas-backend.log | tail -1)
+TOKEN_LINE=$(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/keepcrumb-backend.log | tail -1)
 [ -n "$TOKEN_LINE" ] && echo -e "${YELLOW}${TOKEN_LINE}${NC}"
 ```
 

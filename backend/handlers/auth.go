@@ -14,11 +14,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/jmoiron/sqlx"
-	"migajas/backend/config"
-	"migajas/backend/middleware"
-	"migajas/backend/models"
-	"migajas/backend/utils"
-	"migajas/backend/vault"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/middleware"
+	"keepcrumb/backend/models"
+	"keepcrumb/backend/utils"
+	"keepcrumb/backend/vault"
 )
 
 type AuthHandler struct {
@@ -144,7 +144,7 @@ type loginResponse struct {
 // dummyHash equalises login timing for unknown users, so response time does
 // not reveal whether an account exists. Computed lazily (tests lower the cost first).
 var dummyHash = sync.OnceValue(func() string {
-	h, _ := utils.HashPassword("migajas-timing-equalizer")
+	h, _ := utils.HashPassword("keepcrumb-timing-equalizer")
 	return h
 })
 

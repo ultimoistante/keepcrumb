@@ -8,8 +8,8 @@ import (
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/crypto/bcrypt"
 
-	"migajas/backend/database"
-	"migajas/backend/utils"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/utils"
 )
 
 // testKeyring uses cheap Argon2 parameters so tests run fast.

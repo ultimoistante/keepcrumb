@@ -1,4 +1,4 @@
-# Migajas — Piano di hardening e ottimizzazione
+# Keepcrumb — Piano di hardening e ottimizzazione
 
 > **Per chi esegue con agenti:** SUB-SKILL RICHIESTA: usare superpowers:subagent-driven-development (consigliato) o superpowers:executing-plans per eseguire ogni fase task per task. Gli step usano checkbox (`- [ ]`) per il tracciamento.
 
@@ -68,7 +68,7 @@ Follow-up aperti:
 
 - **Test backend:** `cd backend && go test ./...`. Dalla Fase 1 esiste `backend/internal/testenv` con un server `httptest` completo su un DB temporaneo.
 - **Test frontend e mobile** (dalla Fase 5): `npm test` in `frontend/` e in `mobile/` (Vitest).
-- **Build:** `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend .`; `cd frontend && npm run build`; `cd mobile && npm run build`.
+- **Build:** `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend .`; `cd frontend && npm run build`; `cd mobile && npm run build`.
 - **Commit** frequenti, uno per task, con messaggi Conventional Commits.
 - **Branch:** lavorare su un branch per fase (`hardening/fase-1`, …), non su `main`.
 - **Variabili d'ambiente nuove** (riepilogo):

@@ -15,9 +15,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jmoiron/sqlx"
 
-	"migajas/backend/middleware"
-	"migajas/backend/models"
-	"migajas/backend/utils"
+	"keepcrumb/backend/middleware"
+	"keepcrumb/backend/models"
+	"keepcrumb/backend/utils"
 )
 
 type AttachmentsHandler struct {

@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestRefreshCookieAttributes(t *testing.T) {

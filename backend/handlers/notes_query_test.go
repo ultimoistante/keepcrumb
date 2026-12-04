@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"migajas/backend/database"
+	"keepcrumb/backend/database"
 )
 
 func TestListNotesQueryUsesIndexWithoutTempSort(t *testing.T) {

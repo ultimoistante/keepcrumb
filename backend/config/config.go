@@ -12,6 +12,10 @@ import (
 )
 
 type Config struct {
+	// WebDir holds the built web frontend. Empty means API only.
+	WebDir string
+	// ListenAddr is the interface to bind; empty means all of them.
+	ListenAddr     string
 	MaxUploadBytes int64
 	// VaultPepper is mixed into every vault key. It must never be stored in
 	// the database. Losing it makes every secret note unrecoverable.
@@ -35,8 +39,10 @@ const minSecretLen = 32
 
 func Load() (*Config, error) {
 	cfg := &Config{
+		WebDir:                   os.Getenv("WEB_DIR"),
+		ListenAddr:               os.Getenv("LISTEN_ADDR"),
 		Port:                     getEnv("PORT", "8080"),
-		DatabasePath:             getEnv("DB_PATH", "./migajas.db"),
+		DatabasePath:             getEnv("DB_PATH", "./keepcrumb.db"),
 		AttachmentsDir:           getEnv("ATTACHMENTS_DIR", "./attachments"),
 		JWTSecret:                os.Getenv("JWT_SECRET"),
 		AccessTokenTTL:           getEnvInt("ACCESS_TOKEN_TTL_MINUTES", 15),

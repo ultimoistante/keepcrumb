@@ -208,7 +208,7 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 type meResp struct {
@@ -350,8 +350,8 @@ import (
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/crypto/bcrypt"
 
-	"migajas/backend/database"
-	"migajas/backend/utils"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/utils"
 )
 
 // testKeyring uses cheap Argon2 parameters so tests run fast.
@@ -594,7 +594,7 @@ Il Task 3.4 lo sostituisce per intero.
 - [ ] **Step 6: Eseguire i test**
 
 Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go test ./vault/ 2>&1 | grep -E '^(ok|FAIL|---)'`
-Expected: `ok  migajas/backend/vault`.
+Expected: `ok  keepcrumb/backend/vault`.
 
 - [ ] **Step 7: Commit**
 
@@ -1058,7 +1058,7 @@ Nota sul test `TestLockoutAfterFiveFailures`: il tempo di test è già a secondi
 - [ ] **Step 4: Eseguire i test**
 
 Run: `cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go test -race ./vault/ 2>&1 | grep -E '^(ok|FAIL|---)'`
-Expected: `ok  migajas/backend/vault`.
+Expected: `ok  keepcrumb/backend/vault`.
 
 - [ ] **Step 5: Commit**
 
@@ -1086,7 +1086,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	"migajas/backend/utils"
+	"keepcrumb/backend/utils"
 )
 
 // seedLegacy reproduces the v1 data layout: bcrypt hashes of PIN and password,
@@ -1234,7 +1234,7 @@ package vault
 import (
 	"context"
 
-	"migajas/backend/utils"
+	"keepcrumb/backend/utils"
 )
 
 // Migrate converts a legacy (v1) vault, whose notes were encrypted with keys
@@ -1400,7 +1400,7 @@ git commit -m "feat(vault): migrate legacy v1 vaults to DEK envelope encryption"
 
 - [ ] **Step 1: Scrivere i test d'integrazione che falliscono**
 
-Aggiungere a `backend/server/vault_test.go` (aggiungere agli import `"strings"`, `"migajas/backend/utils"`):
+Aggiungere a `backend/server/vault_test.go` (aggiungere agli import `"strings"`, `"keepcrumb/backend/utils"`):
 
 ```go
 type noteResp struct {
@@ -1526,7 +1526,7 @@ import (
 	"strconv"
 	"time"
 
-	"migajas/backend/vault"
+	"keepcrumb/backend/vault"
 )
 
 // writeVaultError maps vault errors to HTTP responses. A wrong credential is
@@ -1563,7 +1563,7 @@ func writeVaultError(w http.ResponseWriter, err error) {
 
 - [ ] **Step 4: Endpoint del vault in `backend/handlers/auth.go`**
 
-- Aggiungere `vault *vault.Service` ad `AuthHandler` e cambiare il costruttore in `NewAuthHandler(db *sqlx.DB, cfg *config.Config, v *vault.Service) *AuthHandler { return &AuthHandler{db: db, cfg: cfg, vault: v} }`. Aggiungere l'import `"migajas/backend/vault"`.
+- Aggiungere `vault *vault.Service` ad `AuthHandler` e cambiare il costruttore in `NewAuthHandler(db *sqlx.DB, cfg *config.Config, v *vault.Service) *AuthHandler { return &AuthHandler{db: db, cfg: cfg, vault: v} }`. Aggiungere l'import `"keepcrumb/backend/vault"`.
 - **Eliminare** per intero: `vaultSetupRequest`, `SetupVault`, `vaultRotateRequest`, `RotateVault`.
 - Aggiungere al loro posto:
 
@@ -1671,7 +1671,7 @@ func NewNotesHandler(db *sqlx.DB, v *vault.Service) *NotesHandler {
 }
 ```
 
-Aggiungere l'import `"migajas/backend/vault"`.
+Aggiungere l'import `"keepcrumb/backend/vault"`.
 
 - **Eliminare** `getUserVaultSaltAndVerify`.
 - Aggiungere in fondo al file:
@@ -1818,7 +1818,7 @@ e la `UPDATE` subito dopo con:
 
 - [ ] **Step 6: Wiring nel router** (`backend/server/router.go`)
 
-Aggiungere l'import `"migajas/backend/vault"`. All'inizio di `NewRouter`, **sostituire** le righe esistenti `authHandler := ...` e `notesHandler := ...` con:
+Aggiungere l'import `"keepcrumb/backend/vault"`. All'inizio di `NewRouter`, **sostituire** le righe esistenti `authHandler := ...` e `notesHandler := ...` con:
 
 ```go
 	vaultSvc := vault.NewService(db, vault.NewKeyring([]byte(cfg.VaultPepper), 2))
@@ -1998,7 +1998,7 @@ Expected: build OK, nessun errore di tipo.
 Verifica manuale (`./restart.sh`):
 1. Utente nuovo: imposta PIN → crea una nota segreta → aggiungi una password usando il PIN come "current" → sblocca la nota con la password.
 2. Sblocco con PIN errato ×5: il quinto tentativo mostra `vault temporarily locked…`.
-3. Su una copia del vecchio DB (`backend/migajas.db` prima della Fase 3) con note segrete: la sezione mostra "Upgrade vault"; dopo l'upgrade le note si aprono.
+3. Su una copia del vecchio DB (`backend/keepcrumb.db` prima della Fase 3) con note segrete: la sezione mostra "Upgrade vault"; dopo l'upgrade le note si aprono.
 
 - [ ] **Step 6: Commit**
 

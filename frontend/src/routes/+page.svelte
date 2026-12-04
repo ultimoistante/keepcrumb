@@ -197,14 +197,14 @@
 </script>
 
 <svelte:head>
-    <title>migajas</title>
+    <title>keepcrumb</title>
 </svelte:head>
 
 <div class="dashboard-shell min-h-screen pb-10">
     <!-- Navbar -->
     <nav class="glass-nav mx-3 mt-3 rounded-2xl flex items-center justify-between h-16 px-4 gap-3 sticky top-3 z-30">
         <div class="flex-1 flex items-center gap-2 min-w-0">
-            <img src="/logo.svg" alt="migajas" class="h-8" />
+            <img src="/logo.svg" alt="keepcrumb" class="h-8" />
             <p class="script-title text-sm font-medium truncate">All Notes</p>
         </div>
 

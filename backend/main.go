@@ -4,15 +4,17 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
-	"migajas/backend/config"
-	"migajas/backend/database"
-	"migajas/backend/server"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/server"
 )
 
 func main() {
@@ -33,8 +35,15 @@ func main() {
 		log.Printf("removed %d orphan attachment files", n)
 	}
 
+	if cfg.WebDir != "" {
+		if _, err := os.Stat(filepath.Join(cfg.WebDir, "index.html")); err != nil {
+			log.Fatalf("WEB_DIR: %v", err)
+		}
+		log.Println("serving web frontend from", cfg.WebDir)
+	}
+
 	srv := &http.Server{
-		Addr:              ":" + cfg.Port,
+		Addr:              net.JoinHostPort(cfg.ListenAddr, cfg.Port),
 		Handler:           server.NewRouter(cfg, db),
 		ReadHeaderTimeout: 10 * time.Second, // slowloris
 		ReadTimeout:       5 * time.Minute,  // large uploads on slow links
@@ -65,7 +74,7 @@ func main() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("migajas API listening on %s", srv.Addr)
+		log.Printf("keepcrumb listening on %s", srv.Addr)
 		errCh <- srv.ListenAndServe()
 	}()
 

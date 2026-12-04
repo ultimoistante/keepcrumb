@@ -33,7 +33,7 @@
     <div class="auth-card">
         <div class="auth-logo">🍞</div>
         <h1 class="auth-title">Create account</h1>
-        <p class="auth-subtitle">Join Migajas</p>
+        <p class="auth-subtitle">Join Keepcrumb</p>
 
         {#if success}
             <div class="success-banner">Account created! Redirecting to sign in…</div>

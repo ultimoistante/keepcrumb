@@ -1,4 +1,4 @@
-// Typed API client for the migajas backend — mobile (Capacitor) version.
+// Typed API client for the keepcrumb backend — mobile (Capacitor) version.
 // Key differences from the web client:
 //   - Base URL is read at runtime from Capacitor Preferences (no proxy)
 //   - X-Client-Type: capacitor header sent on login/refresh
@@ -65,7 +65,7 @@ export interface AdminSettings {
     allow_self_registration: boolean;
 }
 
-const REFRESH_TOKEN_KEY = 'migajas_refresh_token';
+const REFRESH_TOKEN_KEY = 'keepcrumb_refresh_token';
 
 let accessToken: string | null = null;
 

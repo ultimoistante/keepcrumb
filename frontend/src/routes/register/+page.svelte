@@ -30,16 +30,16 @@
 </script>
 
 <svelte:head>
-    <title>Create account — migajas</title>
+    <title>Create account — keepcrumb</title>
 </svelte:head>
 
 <div class="min-h-screen flex items-center justify-center bg-muted p-4">
     <div class="ui-card w-full max-w-sm p-6 shadow-xl">
         <div class="flex flex-col gap-5">
             <div class="flex flex-col items-center gap-2 mb-2">
-                <img src="/logo.svg" alt="migajas" class="h-12" />
+                <img src="/logo.svg" alt="keepcrumb" class="h-12" />
                 <h1 class="text-2xl font-bold">Create account</h1>
-                <p class="text-sm text-foreground/80">Join migajas today</p>
+                <p class="text-sm text-foreground/80">Join keepcrumb today</p>
             </div>
 
             {#if success}

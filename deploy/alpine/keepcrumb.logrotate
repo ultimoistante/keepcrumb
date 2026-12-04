@@ -1,0 +1,9 @@
+/var/log/keepcrumb/keepcrumb.log {
+    su keepcrumb keepcrumb
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}

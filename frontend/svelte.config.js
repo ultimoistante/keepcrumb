@@ -1,13 +1,14 @@
-import adapter from '@sveltejs/adapter-auto';
+import adapter from '@sveltejs/adapter-static';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
     preprocess: vitePreprocess(),
     kit: {
-        adapter: adapter(),
+        // A single fallback page: every route is resolved in the browser.
+        adapter: adapter({ fallback: 'index.html' }),
         csp: {
-            mode: 'auto', // hashes for prerendered pages, nonces for SSR
+            mode: 'hash', // static build: the policy ships in a <meta> tag
             directives: {
                 'default-src': ['self'],
                 'script-src': ['self'],
@@ -19,7 +20,7 @@ const config = {
                 'object-src': ['none'],
                 'base-uri': ['self'],
                 'form-action': ['self'],
-                'frame-ancestors': ['none']
+                'frame-ancestors': ['none'] // ignored in <meta>; the server sends it as a header
             }
         }
     }

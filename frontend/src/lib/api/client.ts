@@ -1,4 +1,4 @@
-// Typed API client for the migajas backend
+// Typed API client for the keepcrumb backend
 
 export interface User {
     id: string;

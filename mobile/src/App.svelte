@@ -120,7 +120,7 @@
     <!-- Initial loading splash -->
     <div class="splash">
         <div class="splash-logo">🍞</div>
-        <p class="splash-text">Migajas</p>
+        <p class="splash-text">Keepcrumb</p>
     </div>
 {/if}
 

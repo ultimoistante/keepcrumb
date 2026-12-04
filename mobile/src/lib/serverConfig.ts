@@ -1,6 +1,6 @@
 import { Preferences } from '@capacitor/preferences';
 
-const SERVER_URL_KEY = 'migajas_server_url';
+const SERVER_URL_KEY = 'keepcrumb_server_url';
 
 export async function getServerUrl(): Promise<string | null> {
     const { value } = await Preferences.get({ key: SERVER_URL_KEY });

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"migajas/backend/vault"
+	"keepcrumb/backend/vault"
 )
 
 // writeVaultError maps vault errors to HTTP responses. A wrong credential is

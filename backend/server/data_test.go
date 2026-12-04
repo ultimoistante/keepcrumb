@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/internal/testenv"
 )
 
 type tagResp struct {

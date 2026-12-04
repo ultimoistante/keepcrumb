@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"migajas/backend/config"
-	"migajas/backend/internal/testenv"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/internal/testenv"
 )
 
 func TestAuthRateLimitCannotBeBypassedWithSpoofedHeaders(t *testing.T) {

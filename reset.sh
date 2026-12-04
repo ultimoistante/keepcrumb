@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resets migajas to factory state:
+# Resets keepcrumb to factory state:
 # - kills the running backend
 # - deletes the SQLite database
 # - rebuilds and restarts the backend (empty DB, fresh schema)
@@ -9,29 +9,29 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 . "$ROOT/scripts/dev-env.sh"
 
 echo -e "${YELLOW}Stopping backend...${NC}"
-pkill -f "migajas-backend" 2>/dev/null
+pkill -f "keepcrumb-backend" 2>/dev/null
 fuser -k 8080/tcp 2>/dev/null
 sleep 1
 
 echo -e "${YELLOW}Deleting database...${NC}"
-rm -f "$ROOT/backend/migajas.db" "$ROOT/backend/migajas.db-wal" "$ROOT/backend/migajas.db-shm"
+rm -f "$ROOT/backend/keepcrumb.db" "$ROOT/backend/keepcrumb.db-wal" "$ROOT/backend/keepcrumb.db-shm"
 echo -e "  Database removed."
 
 echo -e "${YELLOW}Rebuilding backend...${NC}"
-cd "$ROOT/backend" && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o migajas-backend .
+cd "$ROOT/backend" && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o keepcrumb-backend .
 if [ $? -ne 0 ]; then
     echo -e "${RED}Build failed!${NC}"
     exit 1
 fi
 
 echo -e "${YELLOW}Starting backend...${NC}"
-./migajas-backend > /tmp/migajas-backend.log 2>&1 &
+./keepcrumb-backend > /tmp/keepcrumb-backend.log 2>&1 &
 BACKEND_PID=$!
 disown $BACKEND_PID
 sleep 2
 
 STATUS=$(curl -s http://localhost:8080/api/setup/status 2>/dev/null)
 echo -e "${GREEN}Backend ready. Setup status: ${STATUS}${NC}"
-echo -e "${YELLOW}Setup token:${NC} $(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/migajas-backend.log | tail -1 | cut -d' ' -f4)"
-echo -e "${GREEN}Backend PID: $BACKEND_PID (log: /tmp/migajas-backend.log)${NC}"
+echo -e "${YELLOW}Setup token:${NC} $(grep -o 'FIRST-RUN SETUP TOKEN: [^ ]*' /tmp/keepcrumb-backend.log | tail -1 | cut -d' ' -f4)"
+echo -e "${GREEN}Backend PID: $BACKEND_PID (log: /tmp/keepcrumb-backend.log)${NC}"
 echo -e "${GREEN}Open http://localhost:5173 and you will be taken to the setup page.${NC}"

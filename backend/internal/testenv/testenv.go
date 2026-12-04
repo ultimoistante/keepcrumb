@@ -1,4 +1,4 @@
-// Package testenv starts a full migajas API on a temporary SQLite database
+// Package testenv starts a full keepcrumb API on a temporary SQLite database
 // for integration tests.
 package testenv
 
@@ -18,10 +18,10 @@ import (
 	"github.com/jmoiron/sqlx"
 	"golang.org/x/crypto/bcrypt"
 
-	"migajas/backend/config"
-	"migajas/backend/database"
-	"migajas/backend/server"
-	"migajas/backend/utils"
+	"keepcrumb/backend/config"
+	"keepcrumb/backend/database"
+	"keepcrumb/backend/server"
+	"keepcrumb/backend/utils"
 )
 
 type Env struct {

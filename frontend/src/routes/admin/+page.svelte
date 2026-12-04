@@ -158,7 +158,7 @@
 </script>
 
 <svelte:head>
-    <title>Users — migajas</title>
+    <title>Users — keepcrumb</title>
 </svelte:head>
 
 <div class="min-h-screen bg-muted">

@@ -6,7 +6,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	"migajas/backend/utils"
+	"keepcrumb/backend/utils"
 )
 
 // seedLegacy reproduces the v1 data layout: bcrypt hashes of PIN and password,

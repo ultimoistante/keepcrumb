@@ -63,7 +63,7 @@
                         <line x1="16" y1="17" x2="8" y2="17" />
                         <polyline points="10 9 9 9 8 9" />
                     </svg>
-                    <h1 class="text-2xl font-bold">migajas</h1>
+                    <h1 class="text-2xl font-bold">keepcrumb</h1>
                 </div>
                 <h2 class="text-lg font-semibold">First-time Setup</h2>
                 <p class="text-sm text-foreground/80 mt-1">Create the administrator account to get started.</p>
@@ -128,7 +128,7 @@
                     {#if loading}
                         <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
                     {/if}
-                    Initialize migajas
+                    Initialize keepcrumb
                 </button>
             </form>
         </div>

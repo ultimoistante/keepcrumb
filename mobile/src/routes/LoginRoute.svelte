@@ -38,7 +38,7 @@
     </button>
     <div class="auth-card">
         <div class="auth-logo">🍞</div>
-        <h1 class="auth-title">Migajas</h1>
+        <h1 class="auth-title">Keepcrumb</h1>
         <p class="auth-subtitle">Sign in to your account</p>
 
         <form on:submit|preventDefault={submit} class="auth-form">

@@ -195,7 +195,7 @@ import (
 	"strings"
 	"testing"
 
-	"migajas/backend/database"
+	"keepcrumb/backend/database"
 )
 
 func TestListNotesQueryUsesIndexWithoutTempSort(t *testing.T) {
@@ -303,7 +303,7 @@ Expected: tutti `ok`, compreso `TestListNotesQueryUsesIndexWithoutTempSort`.
 - [ ] **Step 6: Verifica sul DB di sviluppo** (copia)
 
 ```bash
-cp backend/migajas.db /tmp/opt-check.db
+cp backend/keepcrumb.db /tmp/opt-check.db
 cd backend && CGO_CFLAGS="-Wno-discarded-qualifiers" go build -o /tmp/opt-bin . && cd ..
 . scripts/dev-env.sh
 DB_PATH=/tmp/opt-check.db PORT=18081 /tmp/opt-bin & PID=$!; sleep 2; kill $PID
