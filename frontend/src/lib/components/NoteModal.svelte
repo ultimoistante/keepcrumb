@@ -516,7 +516,7 @@
                                 </label>
                                 <input id="cred-input" type="password" placeholder="Vault PIN or password" class="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm w-full" bind:value={credential} autocomplete="off" />
                                 {#if secretStateChanged && isSecret}
-                                    <p class="text-xs text-foreground/80 mt-1">The note body will be encrypted end-to-end. You'll need this credential to unlock it later.</p>
+                                    <p class="text-xs text-foreground/80 mt-1">The note body will be encrypted on the server with your vault key. Attachments are not encrypted.</p>
                                 {/if}
                             </div>
                         {/if}
