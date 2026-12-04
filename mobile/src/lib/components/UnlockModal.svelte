@@ -51,10 +51,10 @@
                     </svg>
                 </div>
                 <h2 class="modal-title">Unlock secret note</h2>
-                <p class="modal-desc">Enter your vault PIN or password to decrypt <strong>{note.title || "Untitled"}</strong></p>
+                <p class="modal-desc">Enter your vault password to decrypt <strong>{note.title || "Untitled"}</strong></p>
             </div>
 
-            <input type="password" class="cred-input" placeholder="Vault PIN or password" bind:value={credential} autocomplete="off" on:keydown={(e) => e.key === "Enter" && unlock()} />
+            <input type="password" class="cred-input" placeholder="Vault password" bind:value={credential} autocomplete="off" on:keydown={(e) => e.key === "Enter" && unlock()} />
 
             {#if error}
                 <p class="error-msg">{error}</p>
